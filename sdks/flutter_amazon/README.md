@@ -25,6 +25,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** Öteki platformlarda `Amaz
 
 ```dart
 import 'package:flutter/foundation.dart';
+import 'package:monaryo_flutter/monaryo_flutter.dart';
 import 'package:monaryo_flutter_amazon/monaryo_flutter_amazon.dart';
 
 final bool android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
