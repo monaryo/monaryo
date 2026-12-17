@@ -1,0 +1,32 @@
+{
+  "name": "com.monaryo.unity",
+  "version": "1.4.0",
+  "displayName": "Monaryo",
+  "description": "Monaryo abonelik ve uygulama içi satın alma SDK'sı: iOS'ta StoreKit 2 (MonaryoSwift), Android'de Play Billing 8 (Kotlin SDK), Unity Editor'de Monaryo Test Store, masaüstü ve WebGL'de web ödemesi (Stripe, Paddle, iyzico). Task tabanlı C# API, yerel paywall ve Customer Center, mağaza teklifleri, imzalı yanıt doğrulaması, tek tip hata kodları, CustomerInfo dinleyicisi.",
+  "unity": "6000.3",
+  "dependencies": {
+    "com.unity.modules.androidjni": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  },
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": {
+    "name": "Monaryo",
+    "url": "https://monaryo.com"
+  },
+  "documentationUrl": "https://monaryo.com",
+  "keywords": [
+    "monaryo",
+    "in-app purchase",
+    "subscriptions",
+    "storekit",
+    "play billing",
+    "revenue"
+  ],
+  "samples": [
+    {
+      "displayName": "Paywall örneği",
+      "description": "Teklifleri listeleyen, satın alan, geri yükleyen ve kimlik değiştiren örnek MonoBehaviour.",
+      "path": "Samples~/Paywall"
+    }
+  ]
+}

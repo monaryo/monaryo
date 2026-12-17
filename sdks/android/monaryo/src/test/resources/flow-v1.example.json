@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "defaultLocale": "tr",
+  "progressBar": true,
+  "backButton": true,
+  "closeButton": false,
+  "theme": {
+    "light": {
+      "background": "#FFFFFF",
+      "surface": "#F3F5F9",
+      "text": "#0B1220",
+      "secondaryText": "#5B6474",
+      "accent": "#4268EA",
+      "onAccent": "#FFFFFF",
+      "border": "#D9DEE7"
+    },
+    "dark": {
+      "background": "#0B1220",
+      "surface": "#162033",
+      "text": "#F5F7FB",
+      "secondaryText": "#A3ADBF",
+      "accent": "#6B8BFF",
+      "onAccent": "#0B1220",
+      "border": "#2A3650"
+    },
+    "cornerRadius": 12
+  },
+  "screens": [
+    {
+      "id": "welcome",
+      "components": [
+        {
+          "type": "image",
+          "url": "https://cdn.monaryo.com/paywall/hero.png",
+          "aspectRatio": 1.78,
+          "fit": "cover"
+        },
+        {
+          "type": "title",
+          "textKey": "welcomeTitle"
+        },
+        {
+          "type": "subtitle",
+          "textKey": "welcomeBody"
+        },
+        {
+          "type": "button",
+          "textKey": "start",
+          "action": {
+            "type": "next"
+          }
+        },
+        {
+          "type": "button",
+          "textKey": "learnMore",
+          "style": "link",
+          "action": {
+            "type": "openUrl",
+            "url": "https://monaryo.com/legal/privacy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "goal",
+      "components": [
+        {
+          "type": "title",
+          "textKey": "goalTitle"
+        },
+        {
+          "type": "subtitle",
+          "textKey": "goalBody"
+        },
+        {
+          "type": "singleChoice",
+          "id": "goal",
+          "attributeKey": "onboarding_goal",
+          "options": [
+            {
+              "id": "work",
+              "textKey": "goalWork",
+              "icon": "bolt",
+              "action": {
+                "type": "next"
+              }
+            },
+            {
+              "id": "home",
+              "textKey": "goalHome",
+              "icon": "heart",
+              "action": {
+                "type": "goTo",
+                "screenId": "notifications"
+              }
+            },
+            {
+              "id": "learn",
+              "textKey": "goalLearn",
+              "icon": "star",
+              "action": {
+                "type": "next"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topics",
+      "skip": {
+        "action": {
+          "type": "next"
+        }
+      },
+      "components": [
+        {
+          "type": "title",
+          "textKey": "topicsTitle"
+        },
+        {
+          "type": "multiChoice",
+          "id": "topics",
+          "titleKey": "topicsQuestion",
+          "attributeKey": "onboarding_topics",
+          "options": [
+            {
+              "id": "notes",
+              "textKey": "topicNotes"
+            },
+            {
+              "id": "plans",
+              "textKey": "topicPlans"
+            },
+            {
+              "id": "habits",
+              "textKey": "topicHabits"
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "textKey": "continue",
+          "action": {
+            "type": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "skip": {
+        "action": {
+          "type": "next"
+        }
+      },
+      "components": [
+        {
+          "type": "icon",
+          "icon": "sparkle"
+        },
+        {
+          "type": "title",
+          "textKey": "notifyTitle"
+        },
+        {
+          "type": "features",
+          "items": [
+            {
+              "icon": "check",
+              "titleKey": "notifyF1"
+            },
+            {
+              "icon": "shield",
+              "titleKey": "notifyF2"
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "size": 16
+        },
+        {
+          "type": "button",
+          "textKey": "notifyAllow",
+          "action": {
+            "type": "requestNotifications",
+            "then": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "offer",
+      "components": [
+        {
+          "type": "icon",
+          "icon": "star"
+        },
+        {
+          "type": "title",
+          "textKey": "offerTitle"
+        },
+        {
+          "type": "text",
+          "textKey": "offerBody"
+        },
+        {
+          "type": "button",
+          "textKey": "offerSee",
+          "action": {
+            "type": "showPaywall",
+            "placement": "onboarding",
+            "then": "complete"
+          }
+        },
+        {
+          "type": "button",
+          "textKey": "offerFree",
+          "style": "secondary",
+          "action": {
+            "type": "complete"
+          }
+        }
+      ]
+    }
+  ],
+  "strings": {
+    "tr": {
+      "flow.back": "Geri",
+      "flow.close": "Kapat",
+      "flow.skip": "Atla",
+      "welcomeTitle": "Acme'ye hoş geldiniz",
+      "welcomeBody": "Birkaç soruyla uygulamayı size göre ayarlayalım.",
+      "start": "Başla",
+      "goalTitle": "Ana hedefiniz nedir?",
+      "goalBody": "Ana ekranınız buna göre düzenlenir.",
+      "goalWork": "İş",
+      "goalHome": "Ev",
+      "goalLearn": "Öğrenme",
+      "topicsTitle": "Nelerle ilgileniyorsunuz?",
+      "topicsQuestion": "Size uyanların hepsini seçin.",
+      "topicNotes": "Notlar",
+      "topicPlans": "Planlar",
+      "topicHabits": "Alışkanlıklar",
+      "continue": "Devam et",
+      "notifyTitle": "Hatırlatmaları açın",
+      "notifyF1": "Yalnız sizin seçtiğiniz hatırlatmalar",
+      "notifyF2": "İstediğiniz zaman kapatılır",
+      "notifyAllow": "Bildirimlere izin ver",
+      "offerTitle": "Her şey hazır",
+      "offerBody": "Planları inceleyin ya da ücretsiz sürümle başlayın.",
+      "offerSee": "Planları gör",
+      "offerFree": "Ücretsiz başla",
+      "learnMore": "Gizlilik politikası"
+    },
+    "en": {
+      "flow.back": "Back",
+      "flow.close": "Close",
+      "flow.skip": "Skip",
+      "welcomeTitle": "Welcome to Acme",
+      "welcomeBody": "A few questions to set the app up for you.",
+      "start": "Get started",
+      "goalTitle": "What is your main goal?",
+      "goalBody": "Your home screen is arranged around it.",
+      "goalWork": "Work",
+      "goalHome": "Home",
+      "goalLearn": "Learning",
+      "topicsTitle": "What are you interested in?",
+      "topicsQuestion": "Select all that apply.",
+      "topicNotes": "Notes",
+      "topicPlans": "Plans",
+      "topicHabits": "Habits",
+      "continue": "Continue",
+      "notifyTitle": "Turn on reminders",
+      "notifyF1": "Only the reminders you choose",
+      "notifyF2": "Turn them off at any time",
+      "notifyAllow": "Allow notifications",
+      "offerTitle": "You're all set",
+      "offerBody": "See the plans or start with the free version.",
+      "offerSee": "See plans",
+      "offerFree": "Start for free",
+      "learnMore": "Privacy policy"
+    }
+  }
+}

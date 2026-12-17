@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Monaryo Örnek</title>
+    <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0" />
+    <meta name="format-detection" content="telephone=no" />
+    <style>
+      :root { color-scheme: light dark; font-family: -apple-system, system-ui, sans-serif; }
+      body { margin: 0; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+      main { max-width: 560px; margin: 0 auto; padding: 16px 0; }
+      button { display: block; width: 100%; margin: 8px 0; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #8884; }
+      .package { display: flex; justify-content: space-between; gap: 8px; }
+      pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #8881; padding: 12px; border-radius: 10px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Monaryo Örnek</h1>
+      <p id="status" role="status">Hazırlanıyor…</p>
+      <section aria-labelledby="packages-title">
+        <h2 id="packages-title">Paketler</h2>
+        <div id="packages"></div>
+      </section>
+      <button id="paywall" type="button">Paywall'u göster</button>
+      <button id="customer-center" type="button">Aboneliğimi yönet</button>
+      <button id="offer-code" type="button">Teklif kodu kullan</button>
+      <button id="restore" type="button">Satın alımları geri yükle</button>
+      <button id="login" type="button">Örnek kullanıcıyla giriş yap</button>
+      <button id="logout" type="button">Çıkış yap</button>
+      <h2>CustomerInfo</h2>
+      <pre id="output" aria-live="polite"></pre>
+    </main>
+    <script src="./js/example.js" type="module"></script>
+  </body>
+</html>

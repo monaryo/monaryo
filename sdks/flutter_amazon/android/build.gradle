@@ -1,0 +1,65 @@
+// monaryo_flutter_amazon Android eklentisi. Amazon Appstore SDK'sı yalnız uygulamanın gradle.properties dosyasında
+// `monaryoAmazon=true` varsa eklenir; böylece aynı kod tabanından çıkan Google Play yapısına Amazon'dan hiçbir şey girmez.
+// vendor/ altındaki kaynaklar sdks/android'den `node tool/sync-native-sources.mjs` ile aynalanır.
+group 'com.monaryo.flutter.amazon'
+version '1.4.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.11.1'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+def monaryoAmazon = rootProject.hasProperty('monaryoAmazon') && rootProject.property('monaryoAmazon').toString() == 'true'
+def amazonDir = file('vendor/amazon')
+
+android {
+    namespace 'com.monaryo.flutter.amazon'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24
+        if (monaryoAmazon) consumerProguardFiles new File(amazonDir, 'proguard/consumer-rules.pro')
+    }
+
+    sourceSets {
+        main {
+            kotlin.srcDirs += [file('vendor/core')]
+            if (monaryoAmazon) {
+                kotlin.srcDirs += [new File(amazonDir, 'kotlin')]
+                manifest.srcFile new File(amazonDir, 'manifest/AndroidManifest.xml')
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    if (monaryoAmazon) {
+        implementation 'com.amazon.device:amazon-appstore-sdk:3.0.9'
+    }
+}

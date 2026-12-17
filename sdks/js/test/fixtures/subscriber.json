@@ -1,0 +1,55 @@
+{
+  "subscriber": {
+    "appUserId": "user_42",
+    "originalAppUserId": "$anon:3f1c2b8e-6a8b-4c1d-9e2f-0a1b2c3d4e5f",
+    "firstSeenAt": "2026-12-01T10:00:00Z",
+    "requestedAt": "2026-12-12T09:30:00Z",
+    "managementUrl": "https://apps.apple.com/account/subscriptions",
+    "entitlements": {
+      "premium": {
+        "identifier": "premium",
+        "isActive": true,
+        "productId": "com.acme.premium.annual",
+        "store": "apple",
+        "periodType": "normal",
+        "purchasedAt": "2026-12-01T10:05:00Z",
+        "expiresAt": "2027-12-01T10:05:00Z",
+        "willRenew": true,
+        "isSandbox": false,
+        "billingIssueDetectedAt": null,
+        "unsubscribeDetectedAt": null
+      },
+      "pro_tools": {
+        "identifier": "pro_tools",
+        "isActive": false,
+        "productId": "com.acme.tools.monthly",
+        "store": "google",
+        "periodType": "trial",
+        "purchasedAt": "2026-10-01T10:05:00Z",
+        "expiresAt": "2026-11-01T10:05:00Z",
+        "willRenew": false,
+        "isSandbox": false,
+        "billingIssueDetectedAt": null,
+        "unsubscribeDetectedAt": "2026-10-15T08:00:00Z"
+      }
+    },
+    "subscriptions": [
+      {
+        "productId": "com.acme.premium.annual",
+        "store": "apple",
+        "status": "active",
+        "periodType": "normal",
+        "purchasedAt": "2026-12-01T10:05:00Z",
+        "originalPurchasedAt": "2026-12-01T10:05:00Z",
+        "expiresAt": "2027-12-01T10:05:00Z",
+        "willRenew": true,
+        "isSandbox": false,
+        "priceMicros": 59990000,
+        "currency": "USD"
+      }
+    ],
+    "nonSubscriptions": [
+      { "productId": "com.acme.coins.100", "store": "google", "purchasedAt": "2026-12-03T08:00:00Z", "transactionId": "GPA.1234-5678", "isSandbox": false }
+    ]
+  }
+}

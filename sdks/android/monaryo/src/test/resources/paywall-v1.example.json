@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "defaultLocale": "tr",
+  "closeButton": true,
+  "theme": {
+    "light": {
+      "background": "#FFFFFF",
+      "surface": "#F3F5F9",
+      "text": "#0B1220",
+      "secondaryText": "#5B6474",
+      "accent": "#4268EA",
+      "onAccent": "#FFFFFF",
+      "border": "#D9DEE7"
+    },
+    "dark": {
+      "background": "#0B1220",
+      "surface": "#162033",
+      "text": "#F5F7FB",
+      "secondaryText": "#A3ADBF",
+      "accent": "#6B8BFF",
+      "onAccent": "#0B1220",
+      "border": "#2A3650"
+    },
+    "cornerRadius": 12
+  },
+  "components": [
+    { "type": "image", "url": "https://cdn.monaryo.com/paywall/hero.png", "aspectRatio": 1.78, "fit": "cover", "altKey": "heroAlt" },
+    { "type": "title", "textKey": "title" },
+    { "type": "subtitle", "textKey": "subtitle" },
+    {
+      "type": "features",
+      "items": [
+        { "icon": "check", "titleKey": "f1", "bodyKey": "f1Body" },
+        { "icon": "cloud", "titleKey": "f2" },
+        { "icon": "shield", "titleKey": "f3" }
+      ]
+    },
+    {
+      "type": "packages",
+      "packageIds": ["$annual", "$monthly"],
+      "defaultPackageId": "$annual",
+      "style": "list",
+      "showPricePerMonth": true,
+      "badges": { "$annual": "badgeBestValue" }
+    },
+    { "type": "cta", "textKey": "cta", "trialTextKey": "ctaTrial" },
+    {
+      "type": "legal",
+      "termsUrl": "https://monaryo.com/legal/terms",
+      "privacyUrl": "https://monaryo.com/legal/privacy",
+      "restore": true,
+      "footnoteKey": "footnote"
+    }
+  ],
+  "strings": {
+    "tr": {
+      "heroAlt": "Premium özelliklerini gösteren görsel",
+      "title": "Premium'a geç",
+      "subtitle": "Tüm özelliklerin kilidini aç, istediğin zaman iptal et.",
+      "f1": "Sınırsız proje",
+      "f1Body": "Projelerini sınır olmadan oluştur.",
+      "f2": "Bulut yedekleme",
+      "f3": "Reklamsız deneyim",
+      "badgeBestValue": "En avantajlı",
+      "cta": "{{price}} / {{period}} ile devam et",
+      "ctaTrial": "{{trialDays}} gün ücretsiz dene",
+      "footnote": "Abonelik, dönem bitiminden en az 24 saat önce iptal edilmezse otomatik yenilenir.",
+      "legal.terms": "Kullanım Koşulları",
+      "legal.privacy": "Gizlilik Politikası",
+      "legal.restore": "Satın alımları geri yükle",
+      "close": "Kapat"
+    },
+    "en": {
+      "heroAlt": "Image showing Premium features",
+      "title": "Go Premium",
+      "subtitle": "Unlock every feature, cancel anytime.",
+      "f1": "Unlimited projects",
+      "f1Body": "Create projects without limits.",
+      "f2": "Cloud backup",
+      "f3": "Ad-free experience",
+      "badgeBestValue": "Best value",
+      "cta": "Continue for {{price}} / {{period}}",
+      "ctaTrial": "Start {{trialDays}}-day free trial",
+      "footnote": "Subscription renews automatically unless cancelled at least 24 hours before the end of the period.",
+      "legal.terms": "Terms of Use",
+      "legal.privacy": "Privacy Policy",
+      "legal.restore": "Restore purchases",
+      "close": "Close"
+    },
+    "ar": {
+      "title": "انتقل إلى بريميوم",
+      "subtitle": "افتح جميع الميزات وألغِ في أي وقت.",
+      "f1": "مشاريع غير محدودة",
+      "f2": "نسخ احتياطي سحابي",
+      "f3": "تجربة بلا إعلانات",
+      "badgeBestValue": "أفضل قيمة",
+      "cta": "تابع مقابل {{price}} / {{period}}",
+      "ctaTrial": "ابدأ تجربة مجانية لمدة {{trialDays}} أيام",
+      "legal.terms": "شروط الاستخدام",
+      "legal.privacy": "سياسة الخصوصية",
+      "legal.restore": "استعادة المشتريات",
+      "close": "إغلاق"
+    }
+  }
+}

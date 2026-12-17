@@ -1,0 +1,35 @@
+{
+  "offers": [
+    {
+      "store": "apple",
+      "kind": "promotional",
+      "productId": "com.acme.premium.annual",
+      "offerIdentifier": "annual_comeback_50",
+      "displayName": "Geri dönüş indirimi",
+      "isEligible": true,
+      "requiresSignature": true,
+      "code": null,
+      "redemptionUrl": null
+    },
+    {
+      "store": "google",
+      "kind": "offer_code",
+      "productId": "com.acme.premium",
+      "offerIdentifier": "spring_code",
+      "displayName": "Bahar kodu",
+      "eligible": true,
+      "requiresSignature": false,
+      "code": "BAHAR2026",
+      "redemptionUrl": "https://play.google.com/redeem?code=BAHAR2026"
+    },
+    {
+      "store": "apple",
+      "kind": "future_kind",
+      "productId": "com.acme.premium.monthly",
+      "offerIdentifier": "x",
+      "displayName": "",
+      "isEligible": false,
+      "requiresSignature": false
+    }
+  ]
+}

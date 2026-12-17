@@ -1,0 +1,123 @@
+// @monaryo/capacitor Android kütüphanesi.
+//
+// com.monaryo (Play Billing + Jetpack Compose paywall) kaynakları sdks/android'den `npm run sync-native` ile
+// vendor/monaryo altına aynalanır (kotlin, res ve AndroidManifest.xml) ve bu modülle birlikte derlenir. Bağımlılıklar kaynak SDK'nın
+// (sdks/android/monaryo/build.gradle.kts) sürümleriyle aynıdır. Sürümler uygulama projesinden
+// (rootProject.ext, Capacitor'ın variables.gradle dosyası) okunur; yoksa aşağıdaki varsayılanlar kullanılır.
+ext {
+    monaryoBillingVersion = rootProject.hasProperty('monaryoBillingVersion') ? rootProject.ext.monaryoBillingVersion : '8.3.0'
+    monaryoCoroutinesVersion = rootProject.hasProperty('monaryoCoroutinesVersion') ? rootProject.ext.monaryoCoroutinesVersion : '1.9.0'
+    monaryoComposeBomVersion = rootProject.hasProperty('monaryoComposeBomVersion') ? rootProject.ext.monaryoComposeBomVersion : '2025.06.01'
+    monaryoTinkVersion = rootProject.hasProperty('monaryoTinkVersion') ? rootProject.ext.monaryoTinkVersion : '1.24.0'
+    monaryoActivityComposeVersion = rootProject.hasProperty('monaryoActivityComposeVersion') ? rootProject.ext.monaryoActivityComposeVersion : '1.8.2'
+    monaryoAmazonAppstoreVersion = rootProject.hasProperty('monaryoAmazonAppstoreVersion') ? rootProject.ext.monaryoAmazonAppstoreVersion : '3.0.9'
+    androidxAppCompatVersion = rootProject.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.8.0'
+    junitVersion = rootProject.hasProperty('junitVersion') ? rootProject.ext.junitVersion : '4.13.2'
+}
+
+buildscript {
+    // Compose derleyici eklentisi, AGP 9.4.1'in yerleşik Kotlin sürümüyle (2.2.10) aynı olmalıdır.
+    ext.monaryoKotlinVersion = rootProject.hasProperty('monaryoKotlinVersion') ? rootProject.ext.monaryoKotlinVersion : '2.2.10'
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.1'
+        classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$monaryoKotlinVersion"
+    }
+}
+
+def vendorKotlinDir = file("vendor/monaryo/kotlin")
+def vendorResDir = file("vendor/monaryo/res")
+def vendorManifest = file("vendor/monaryo/manifest/AndroidManifest.xml")
+if (!vendorKotlinDir.isDirectory() || !vendorResDir.isDirectory() || !vendorManifest.isFile()) {
+    throw new GradleException("[@monaryo/capacitor] android/vendor/monaryo (kotlin, res, manifest) bulunamadı. Paket klasöründe 'npm run sync-native' çalıştırın.")
+}
+
+// İsteğe bağlı Amazon Appstore desteği: uygulamanın gradle.properties dosyasında `monaryoAmazon=true` varsa Amazon Appstore SDK
+// bağımlılığı, kaynakları, bildirimi ve ProGuard kuralları eklenir; yoksa pakete Amazon'dan hiçbir şey girmez.
+def monaryoAmazon = rootProject.hasProperty('monaryoAmazon') && rootProject.property('monaryoAmazon').toString() == 'true'
+def vendorAmazonDir = file("vendor/monaryo-amazon")
+if (monaryoAmazon && !new File(vendorAmazonDir, 'manifest/AndroidManifest.xml').isFile()) {
+    throw new GradleException("[@monaryo/capacitor] android/vendor/monaryo-amazon bulunamadı. Paket klasöründe 'npm run sync-native' çalıştırın.")
+}
+
+apply plugin: 'com.android.library'
+
+// AGP 9 yerleşik Kotlin desteğiyle gelir; eski AGP sürümlerinde Kotlin eklentisi ayrıca uygulanır.
+if (project.extensions.findByName("kotlin") == null) {
+    apply plugin: 'kotlin-android'
+}
+// Aynalanan SDK'daki yerel paywall (Paywall.kt) Jetpack Compose ile yazılmıştır.
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+android {
+    namespace = "com.monaryo.capacitor"
+    compileSdk = rootProject.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37
+    defaultConfig {
+        minSdkVersion rootProject.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26
+        consumerProguardFiles "proguard-rules.pro"
+        if (monaryoAmazon) consumerProguardFiles new File(vendorAmazonDir, 'proguard/consumer-rules.pro')
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    sourceSets {
+        main {
+            kotlin.srcDirs += [vendorKotlinDir]
+            res.srcDirs += [vendorResDir]
+            // Modülün manifesti SDK manifestinin aynasıdır: MonaryoPresentationActivity (presentPaywall /
+            // presentCustomerCenter) ve INTERNET izni tek doğruluk kaynağından gelir.
+            manifest.srcFile vendorManifest
+            if (monaryoAmazon) kotlin.srcDirs += [new File(vendorAmazonDir, 'kotlin')]
+        }
+    }
+    // Ana kaynak kümesinin manifesti çekirdek SDK'nındır; Amazon'unki derleme türü katmanından birleştirilir.
+    if (monaryoAmazon) {
+        buildTypes.configureEach { type ->
+            sourceSets.getByName(type.name).manifest.srcFile new File(vendorAmazonDir, 'manifest/AndroidManifest.xml')
+        }
+    }
+    buildFeatures {
+        compose = true
+    }
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "com.android.billingclient:billing:$monaryoBillingVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$monaryoCoroutinesVersion"
+    def composeBom = platform("androidx.compose:compose-bom:$monaryoComposeBomVersion")
+    implementation composeBom
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    // İmzalı yanıt doğrulaması (Ed25519, minSdk 26'da yerleşik sağlayıcı yok) ve modal sunum etkinliği.
+    implementation "com.google.crypto.tink:tink-android:$monaryoTinkVersion"
+    implementation "androidx.activity:activity-compose:$monaryoActivityComposeVersion"
+    if (monaryoAmazon) {
+        implementation "com.amazon.device:amazon-appstore-sdk:$monaryoAmazonAppstoreVersion"
+    }
+    testImplementation "junit:junit:$junitVersion"
+    // Android'in org.json sınıfları JVM birim testlerinde boş gövdelidir; kaynak SDK'daki gibi gerçek uygulama eklenir.
+    testImplementation "org.json:json:20240303"
+}

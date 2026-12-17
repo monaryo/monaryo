@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Monaryo Örnek</string>
+    <string name="title_activity_main">Monaryo Örnek</string>
+    <string name="package_name">com.monaryo.example.capacitor</string>
+    <string name="custom_url_scheme">com.monaryo.example.capacitor</string>
+</resources>

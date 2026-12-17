@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "defaultLocale": "tr",
+  "closeButton": true,
+  "variables": {
+    "firstName": {
+      "defaultKey": "nameDefault"
+    },
+    "plan": {
+      "defaultKey": "nameDefault"
+    }
+  },
+  "exitOffer": {
+    "offeringId": "winback",
+    "frequency": {
+      "type": "days",
+      "days": 7
+    }
+  },
+  "theme": {
+    "light": {
+      "background": "#FFFFFF",
+      "surface": "#F3F5F9",
+      "text": "#0B1220",
+      "secondaryText": "#5B6474",
+      "accent": "#4268EA",
+      "onAccent": "#FFFFFF",
+      "border": "#D9DEE7"
+    },
+    "dark": {
+      "background": "#0B1220",
+      "surface": "#162033",
+      "text": "#F5F7FB",
+      "secondaryText": "#A3ADBF",
+      "accent": "#6B8BFF",
+      "onAccent": "#0B1220",
+      "border": "#2A3650"
+    },
+    "cornerRadius": 12
+  },
+  "components": [
+    {
+      "type": "video",
+      "url": "https://cdn.example.com/paywall/intro.mp4",
+      "posterUrl": "https://cdn.example.com/paywall/intro.jpg",
+      "aspectRatio": 1.78,
+      "altKey": "videoAlt"
+    },
+    {
+      "type": "title",
+      "textKey": "title"
+    },
+    {
+      "type": "subtitle",
+      "textKey": "subtitle"
+    },
+    {
+      "type": "carousel",
+      "aspectRatio": 1.5,
+      "autoAdvanceSeconds": 5,
+      "pages": [
+        {
+          "titleKey": "p1Title",
+          "textKey": "p1Text"
+        },
+        {
+          "url": "https://cdn.example.com/paywall/backup.png",
+          "altKey": "p2Alt",
+          "titleKey": "p2Title"
+        },
+        {
+          "textKey": "p3Text"
+        }
+      ]
+    },
+    {
+      "type": "countdown",
+      "mode": "duration",
+      "durationSeconds": 7200,
+      "id": "welcome",
+      "labelKey": "timerLabel",
+      "onEnd": "offering",
+      "offeringId": "standard"
+    },
+    {
+      "type": "tabs",
+      "defaultTabId": "yearly",
+      "tabs": [
+        {
+          "id": "monthly",
+          "labelKey": "tabMonthly",
+          "packageIds": [
+            "$monthly"
+          ]
+        },
+        {
+          "id": "yearly",
+          "labelKey": "tabYearly",
+          "packageIds": [
+            "$annual"
+          ],
+          "defaultPackageId": "$annual"
+        }
+      ]
+    },
+    {
+      "type": "packages",
+      "packageIds": [
+        "$annual",
+        "$monthly"
+      ],
+      "defaultPackageId": "$annual"
+    },
+    {
+      "type": "text",
+      "textKey": "trialNote",
+      "visibleWhen": {
+        "conditions": [
+          {
+            "field": "trial",
+            "operator": "in",
+            "values": [
+              "eligible"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "textKey": "yearlyNote",
+      "visibleWhen": {
+        "match": "all",
+        "conditions": [
+          {
+            "field": "tab",
+            "operator": "in",
+            "values": [
+              "yearly"
+            ]
+          },
+          {
+            "field": "countdown",
+            "operator": "in",
+            "values": [
+              "active"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "textKey": "turkeyNote",
+      "visibleWhen": {
+        "match": "any",
+        "conditions": [
+          {
+            "field": "country",
+            "operator": "in",
+            "values": [
+              "TR"
+            ]
+          },
+          {
+            "field": "language",
+            "operator": "in",
+            "values": [
+              "tr"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "textKey": "proNote",
+      "visibleWhen": {
+        "conditions": [
+          {
+            "field": "variable",
+            "operator": "in",
+            "values": [
+              "pro"
+            ],
+            "name": "plan"
+          }
+        ]
+      }
+    },
+    {
+      "type": "cta",
+      "textKey": "cta",
+      "trialTextKey": "ctaTrial"
+    },
+    {
+      "type": "legal",
+      "termsUrl": "https://monaryo.com/legal/terms",
+      "privacyUrl": "https://monaryo.com/legal/privacy",
+      "restore": true,
+      "footnoteKey": "footnote"
+    }
+  ],
+  "strings": {
+    "tr": {
+      "title": "{{custom.firstName}}, Premium'a geç",
+      "nameDefault": "Merhaba",
+      "subtitle": "Plan seç, istediğin zaman iptal et.",
+      "videoAlt": "Uygulamanın kısa tanıtımı",
+      "p1Title": "Sınırsız proje",
+      "p1Text": "Projelerini sınır olmadan oluştur.",
+      "p2Title": "Bulut yedekleme",
+      "p2Alt": "Yedekleme ekranı",
+      "p3Text": "Reklamsız deneyim",
+      "timerLabel": "Bu teklifin bitmesine kalan süre",
+      "tabMonthly": "Aylık",
+      "tabYearly": "Yıllık",
+      "trialNote": "Deneme bitmeden iptal edersen ücret alınmaz.",
+      "yearlyNote": "Yıllık planda tek ödeme yapılır.",
+      "turkeyNote": "Türkiye'deki kullanıcılar için hazırlandı.",
+      "proNote": "Pro kullanıcılara özel.",
+      "cta": "{{price}} / {{period}} ile devam et",
+      "ctaTrial": "{{trialDays}} gün ücretsiz dene",
+      "footnote": "Abonelik, dönem bitiminden en az 24 saat önce iptal edilmezse otomatik yenilenir.",
+      "legal.terms": "Kullanım Koşulları",
+      "legal.privacy": "Gizlilik Politikası",
+      "legal.restore": "Satın alımları geri yükle",
+      "close": "Kapat"
+    },
+    "en": {
+      "title": "{{custom.firstName}}, go Premium",
+      "nameDefault": "Hello",
+      "subtitle": "Pick a plan, cancel anytime.",
+      "videoAlt": "Short introduction to the app",
+      "p1Title": "Unlimited projects",
+      "p1Text": "Create projects without limits.",
+      "p2Title": "Cloud backup",
+      "p2Alt": "Backup screen",
+      "p3Text": "Ad-free experience",
+      "timerLabel": "Time left on this offer",
+      "tabMonthly": "Monthly",
+      "tabYearly": "Yearly",
+      "trialNote": "Cancel before the trial ends and you pay nothing.",
+      "yearlyNote": "The yearly plan is billed once.",
+      "turkeyNote": "Prepared for users in Türkiye.",
+      "proNote": "For pro users only.",
+      "cta": "Continue for {{price}} / {{period}}",
+      "ctaTrial": "Start {{trialDays}}-day free trial",
+      "footnote": "Subscription renews automatically unless cancelled at least 24 hours before the end of the period.",
+      "legal.terms": "Terms of Use",
+      "legal.privacy": "Privacy Policy",
+      "legal.restore": "Restore purchases",
+      "close": "Close"
+    },
+    "ar": {
+      "title": "{{custom.firstName}}، انتقل إلى بريميوم",
+      "nameDefault": "مرحبًا",
+      "subtitle": "اختر خطة وألغِ في أي وقت.",
+      "timerLabel": "الوقت المتبقي على هذا العرض",
+      "tabMonthly": "شهري",
+      "tabYearly": "سنوي",
+      "cta": "تابع مقابل {{price}} / {{period}}",
+      "ctaTrial": "ابدأ تجربة مجانية لمدة {{trialDays}} أيام",
+      "legal.terms": "شروط الاستخدام",
+      "legal.privacy": "سياسة الخصوصية",
+      "legal.restore": "استعادة المشتريات",
+      "close": "إغلاق"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+build/
+.gradle/
+.build/
+.dart_tool/
+.DS_Store
+local.properties
+.env

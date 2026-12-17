@@ -1,0 +1,22 @@
+{
+  "currentOfferingId": "default",
+  "offerings": [
+    {
+      "identifier": "default",
+      "description": "Standart teklif",
+      "metadata": {},
+      "packages": [
+        { "identifier": "$annual", "platformProductIds": { "apple": "com.acme.premium.annual", "google": "premium_annual:annual-base" } },
+        { "identifier": "$monthly", "platformProductIds": { "apple": "com.acme.premium.monthly", "google": "premium_monthly:monthly-base" } }
+      ]
+    },
+    {
+      "identifier": "black_friday",
+      "description": "Kampanya",
+      "metadata": { "badge": "-%50" },
+      "packages": [
+        { "identifier": "bf_lifetime", "platformProductIds": { "apple": "com.acme.lifetime", "google": "lifetime" } }
+      ]
+    }
+  ]
+}

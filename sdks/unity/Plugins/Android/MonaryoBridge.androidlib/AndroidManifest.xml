@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unity bu dosyayla klasörü Android kütüphane modülü olarak tanır. Gradle derlemesi com.monaryo SDK'sının
+     aynalanmış manifestini (vendor/manifest/AndroidManifest.xml: INTERNET izni, MonaryoPresentationActivity) kullanır;
+     Play Billing izni (com.android.vending.BILLING) billing kütüphanesinin kendi manifestinden birleştirilir. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

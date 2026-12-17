@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+# Yerel SDK aynaları: sdks/swift ve sdks/android'den üretilir (npm run sync-native).
+ios/vendor/
+android/vendor/
+android/build/
+android/.gradle/
+.build/
+.swiftpm/
+DerivedData/
+example-app/node_modules/
+example-app/dist/
+example-app/ios/App/Pods/
+example-app/ios/App/build/
+example-app/ios/DerivedData/
+example-app/android/.gradle/
+example-app/android/build/
+example-app/android/app/build/
+example-app/android/local.properties

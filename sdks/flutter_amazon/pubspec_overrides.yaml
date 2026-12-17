@@ -1,0 +1,4 @@
+# Depo içinde geliştirirken ana SDK yerel klasörden okunur; yayımlanan paket pub.dev sürümünü kullanır.
+dependency_overrides:
+  monaryo_flutter:
+    path: ../flutter

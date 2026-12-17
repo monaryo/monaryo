@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- Monaryo.presentPaywall / presentCustomerCenter / presentFlow modal sunumu. -->
+        <activity
+            android:name="com.monaryo.MonaryoPresentationActivity"
+            android:exported="false"
+            android:theme="@style/Monaryo.Theme.Presentation" />
+    </application>
+
+</manifest>

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist/esm",
+    "rootDir": "src",
+    "sourceMap": true,
+    "inlineSources": true,
+    "types": []
+  },
+  "include": ["src"],
+  "exclude": ["src/**/__tests__/**"]
+}

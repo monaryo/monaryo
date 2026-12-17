@@ -1,0 +1,2 @@
+package = com.monaryo.kmp.cinterop
+headers = MonaryoKMPBridge.h

@@ -1,0 +1,7 @@
+# dotnet çekirdek test projelerinin derleme çıktıları
+Tools~/CoreTests/**/bin/
+Tools~/CoreTests/**/obj/
+# Android köprüsünü bağımsız derlerken oluşan Gradle çıktıları
+Plugins/Android/MonaryoBridge.androidlib/build/
+Plugins/Android/MonaryoBridge.androidlib/.gradle/
+.DS_Store

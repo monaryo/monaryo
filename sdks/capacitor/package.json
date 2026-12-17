@@ -1,0 +1,88 @@
+{
+  "name": "@monaryo/capacitor",
+  "version": "1.4.0",
+  "description": "Monaryo abonelik ve hak (entitlement) yönetimi için Ionic Capacitor eklentisi. iOS'ta StoreKit 2 (MonaryoSwift), Android'de Play Billing (com.monaryo) yerel SDK'larını, web'de @monaryo/sdk'yı kullanır.",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Monaryo",
+  "homepage": "https://monaryo.com",
+  "main": "dist/plugin.cjs.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "unpkg": "dist/plugin.js",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/plugin.cjs.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "android/src/main/",
+    "android/vendor/",
+    "android/build.gradle",
+    "android/proguard-rules.pro",
+    "dist/",
+    "ios/Sources",
+    "ios/vendor",
+    "Package.swift",
+    "MonaryoCapacitor.podspec",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "CHANGELOG.en.md"
+  ],
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "native",
+    "ionic",
+    "monaryo",
+    "in-app-purchase",
+    "subscriptions",
+    "storekit",
+    "play-billing"
+  ],
+  "scripts": {
+    "sync-native": "node scripts/sync-native-sources.mjs",
+    "check-native": "node scripts/sync-native-sources.mjs --check",
+    "clean": "node scripts/clean.mjs",
+    "build": "npm run clean && tsc -p tsconfig.build.json && rollup -c rollup.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "jest",
+    "verify": "npm run check-native && npm run typecheck && npm run lint && npm test && npm run build",
+    "verify:ios": "xcodebuild -scheme MonaryoCapacitor -destination generic/platform=iOS",
+    "prepare": "node scripts/sync-native-sources.mjs",
+    "prepack": "node scripts/sync-native-sources.mjs && npm run build"
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=9.0.0",
+    "@monaryo/sdk": "^1.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@eslint/js": "^10.0.1",
+    "@monaryo/sdk": "file:../js",
+    "@types/jest": "^30.0.0",
+    "eslint": "^10.17.0",
+    "jest": "^30.5.2",
+    "rollup": "^4.70.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  }
+}

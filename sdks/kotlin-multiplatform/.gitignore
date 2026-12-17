@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# Swift köprü paketinin derleme çıktıları
+ios-bridge/.build/
+ios-bridge/.swiftpm/
+ios-bridge/Package.resolved

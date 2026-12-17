@@ -1,0 +1,28 @@
+{
+  "id": "evt_01JF8Z3K4M",
+  "type": "subscriber.updated",
+  "createdAt": "2026-12-12T09:30:00Z",
+  "appId": "7d1e2f3a-4b5c-4d6e-8f90-a1b2c3d4e5f6",
+  "environment": "production",
+  "data": {
+    "appUserId": "user_42",
+    "reason": "renewed",
+    "store": "apple",
+    "productId": "com.acme.premium.annual",
+    "entitlements": {
+      "premium": {
+        "identifier": "premium",
+        "isActive": true,
+        "productId": "com.acme.premium.annual",
+        "store": "apple",
+        "periodType": "normal",
+        "purchasedAt": "2026-12-01T10:05:00Z",
+        "expiresAt": "2027-12-01T10:05:00Z",
+        "willRenew": true,
+        "isSandbox": false,
+        "billingIssueDetectedAt": null,
+        "unsubscribeDetectedAt": null
+      }
+    }
+  }
+}

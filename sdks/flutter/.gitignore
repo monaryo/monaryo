@@ -1,0 +1,8 @@
+.dart_tool/
+.packages
+build/
+pubspec_overrides.yaml
+*.iml
+.idea/
+.DS_Store
+.flutter-plugins-dependencies

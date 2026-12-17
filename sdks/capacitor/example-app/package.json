@@ -1,0 +1,24 @@
+{
+  "name": "monaryo-capacitor-example",
+  "version": "1.4.0",
+  "private": true,
+  "description": "@monaryo/capacitor örnek uygulaması (Vite + Capacitor).",
+  "type": "module",
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "sync": "vite build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@monaryo/capacitor": "file:..",
+    "@monaryo/sdk": "file:../../js"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "vite": "^8.4.2"
+  },
+  "license": "UNLICENSED"
+}

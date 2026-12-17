@@ -1,0 +1,61 @@
+{
+  "currentOfferingId": "default",
+  "offerings": [
+    {
+      "identifier": "default",
+      "description": "Standart teklif",
+      "metadata": { "theme": "dark" },
+      "availablePackages": [
+        {
+          "identifier": "$annual",
+          "product": {
+            "identifier": "com.acme.premium.annual",
+            "title": "Premium Yıllık",
+            "description": "Bütün özellikler",
+            "price": 599.99,
+            "priceString": "₺599,99",
+            "priceMicros": 599990000,
+            "currencyCode": "TRY",
+            "subscriptionPeriod": "P1Y",
+            "basePlanId": null
+          }
+        },
+        {
+          "identifier": "spring_sale",
+          "product": {
+            "identifier": "com.acme.premium.sale",
+            "title": "Bahar İndirimi",
+            "description": "",
+            "price": 299.99,
+            "priceString": "₺299,99",
+            "priceMicros": 299990000,
+            "currencyCode": "TRY",
+            "subscriptionPeriod": "P1M",
+            "basePlanId": null
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "lifetime_offer",
+      "description": null,
+      "metadata": {},
+      "availablePackages": [
+        {
+          "identifier": "$lifetime",
+          "product": {
+            "identifier": "com.acme.lifetime",
+            "title": "Ömür Boyu",
+            "description": "Tek seferlik",
+            "price": 1999.99,
+            "priceString": "₺1.999,99",
+            "priceMicros": 1999990000,
+            "currencyCode": "TRY",
+            "subscriptionPeriod": null,
+            "basePlanId": null
+          }
+        }
+      ]
+    }
+  ]
+}
