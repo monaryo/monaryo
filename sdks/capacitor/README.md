@@ -432,8 +432,8 @@ const center = await Monaryo.presentCustomerCenter({ supportEmail: 'destek@ornek
 - Satın alma, geri yükleme ya da kapatmada ekran kapanır ve sonuç bir kez döner. Ekran gösterilemezse (teklif ya da
   paywall yok, etkin pencere/Activity yok) promise reddedilmez; `result: 'error'` ve `error` (`MonaryoError`) döner.
   `configure` çağrılmadıysa `not_configured` ile reddedilir.
-- Customer Center metinleri Türkçe ve İngilizcedir (`locale` Türkçe ise `tr`, diğer dillerde `en`); açık/koyu tema ve
-  erişilebilirlik yerel SDK'lardan gelir. `supportUrl` yalnız `https` olabilir.
+- Customer Center metinleri 30 dildedir (`locale` verilmezse cihaz dili; bölge eki atılır, listede olmayan dil İngilizceye düşer);
+  açık/koyu tema ve erişilebilirlik yerel SDK'lardan gelir. `supportUrl` yalnız `https` olabilir.
 
 Geri sayım, video, karusel, plan sekmeleri, koşullu görünürlük ve çıkış teklifi (1.4.0) konsolda ayarlanır; uygulamada kod gerekmez.
 Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini

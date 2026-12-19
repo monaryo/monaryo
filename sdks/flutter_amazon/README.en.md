@@ -1,6 +1,6 @@
 # monaryo_flutter_amazon
 
-> Türkçe: [README.md](README.md)
+Turkish: [README.md](README.md)
 
 Optional Amazon Appstore store layer for `monaryo_flutter`. Android only. API documentation: [Monaryo Flutter SDK](https://pub.dev/packages/monaryo_flutter).
 
@@ -12,7 +12,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On o
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.0
+     monaryo_flutter_amazon: ^1.4.1
    ```
 2. Add this to `android/gradle.properties`. Without it nothing from Amazon enters the package:
 

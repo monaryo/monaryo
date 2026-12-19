@@ -12,7 +12,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** Öteki platformlarda `Amaz
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.0
+     monaryo_flutter_amazon: ^1.4.1
    ```
 2. `android/gradle.properties` dosyasına ekleyin. Ayar yokken pakete Amazon'dan hiçbir şey girmez:
 

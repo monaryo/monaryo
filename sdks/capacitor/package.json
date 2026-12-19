@@ -1,6 +1,6 @@
 {
   "name": "@monaryo/capacitor",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Monaryo abonelik ve hak (entitlement) yönetimi için Ionic Capacitor eklentisi. iOS'ta StoreKit 2 (MonaryoSwift), Android'de Play Billing (com.monaryo) yerel SDK'larını, web'de @monaryo/sdk'yı kullanır.",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Monaryo",

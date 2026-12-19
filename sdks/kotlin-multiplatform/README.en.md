@@ -26,11 +26,15 @@ layer); this package adds validation, model mapping and uniform error codes.
 
 ### 1. Gradle (shared module)
 
-The SDK uses the native Android SDK from source in the same repository through a **composite build** (`includeBuild("../android")`);
-no source copy (mirror) is kept. The consuming project also adds this folder as a composite build. `settings.gradle.kts`:
+The package is on Maven Central. Make sure the `google()` and `mavenCentral()` repositories are declared in `settings.gradle.kts`:
 
 ```kotlin
-includeBuild("<monaryo repository>/sdks/kotlin-multiplatform")
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
 ```
 
 The shared module's `build.gradle.kts` file:
@@ -46,13 +50,13 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation("com.monaryo:monaryo-kmp:1.4.0")
+            implementation("com.monaryo:monaryo-kmp:1.4.1")
         }
     }
 }
 ```
 
-Gradle automatically maps the `com.monaryo:monaryo-kmp` coordinate to the project in the composite build. No additional setup is needed on
+The native Android SDK (`com.monaryo:monaryo-android`) comes as a transitive dependency. No additional setup is needed on
 Android: the `INTERNET` permission, the Play Billing permission, the modal presentation activity and the `MonaryoKmpInitProvider` that captures the context
 are merged from the library manifests.
 
@@ -60,7 +64,8 @@ are merged from the library manifests.
 
 The Kotlin iOS code calls two C symbols (`monaryo_kmp_set_callbacks`, `monaryo_kmp_invoke`) of the `MonaryoKMPBridge` Swift package
 in the `ios-bridge/` folder. If the package is not added to the app target, the app fails to link with
-"Undefined symbols: _monaryo_kmp_invoke".
+"Undefined symbols: _monaryo_kmp_invoke". This package is not on Maven; add it from a copy of the Monaryo repository,
+checked out at the same version as the `monaryo-kmp` release you use.
 
 1. In Xcode, select the `sdks/kotlin-multiplatform/ios-bridge` folder with **File → Add Package Dependencies… → Add
    Local…**.
@@ -462,7 +467,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On i
 1. Add the optional artifact to the Android app module (or `androidMain`):
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.0")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
    ```
 2. Download `AppstoreAuthenticationKey.pem` (Amazon Developer Console > My Apps > app > Additional information > **View public key**) and put it in `app/src/main/assets/`. Without the file Amazon does not start purchases and logcat shows `DATA_AUTH_KEY_LOAD_FAILURE`.
 3. In the Monaryo console add the Amazon SKUs as products, link them to packages (the term SKU for subscriptions) and enter the shared key: `docs/amazon-appstore.md`.
@@ -526,8 +531,8 @@ are in the table in the [MonaryoSwift README](https://github.com/monaryo/monaryo
 - There are only Android and iOS targets; there is no JVM (desktop), JS/Wasm or macOS target.
 - On iOS, the shared module's framework must be **static** and the `MonaryoKMPBridge` package must be added to the app target.
   The `ios-bridge` package depends on MonaryoSwift through a relative path in the repository (`../../swift`); the folder layout must be preserved.
-- The Android artifact declares the `com.monaryo:monaryo-android:1.4.0` dependency. Both packages can be published only to the local Maven repository
-  (`publishToMavenLocal`) and are not in a remote repository; the verified installation path is the composite build.
+  The Kotlin library comes from Maven Central, while the bridge package is added from a copy of the repository.
+- The Android artifact declares the `com.monaryo:monaryo-android:1.4.1` dependency; both packages are on Maven Central.
 - The paywall and the Customer Center are presented only as modals; to embed them as Compose / SwiftUI components, use the native SDKs
   directly.
 - On Android, purchases and presentation need a foreground `Activity`; otherwise `store_error` / `presentation_unavailable`

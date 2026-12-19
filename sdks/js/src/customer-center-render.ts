@@ -44,7 +44,7 @@ export interface CustomerCenterClient {
 export interface RenderCustomerCenterOptions {
   /** Yapılandırılmış istemci (ör. `Monaryo.configure(...)` sonucu). */
   monaryo: CustomerCenterClient;
-  /** İstenen yerel ayar(lar); Türkçe ise `tr`, diğer dillerde `en`. Varsayılan: `navigator.languages`. */
+  /** İstenen yerel ayar(lar); ilk etiketin dili kullanılır, SDK'da yoksa İngilizce. Varsayılan: `navigator.languages`. */
   locale?: string | readonly string[];
   /** Seçilen dilin metinlerini geçersiz kılar. */
   strings?: Partial<CustomerCenterStrings>;

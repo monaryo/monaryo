@@ -84,7 +84,7 @@ void main() {
         'https://api.example.com/sdk/v1/subscribers/user%40x%3A1/attributes',
       );
       expect(request.headers['Authorization'], 'Bearer $testApiKey');
-      expect(request.headers['X-Monaryo-SDK'], 'flutter/1.4.0');
+      expect(request.headers['X-Monaryo-SDK'], 'flutter/1.4.1');
       expect(request.headers['X-Monaryo-Platform'], 'ios');
       expect(request.headers['Idempotency-Key'], isNotEmpty);
       final Map<String, dynamic> attributes = attributesOf(request);

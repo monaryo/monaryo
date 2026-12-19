@@ -59,7 +59,7 @@ describe('istekler ve başlıklar', () => {
     assert.equal(call.method, 'GET');
     assert.equal(call.url, `${BASE}/sdk/v1/subscribers/user%3A42%40acme`);
     assert.equal(call.headers['authorization'], `Bearer ${API_KEY}`);
-    assert.equal(call.headers['x-monaryo-sdk'], 'js/1.4.0');
+    assert.equal(call.headers['x-monaryo-sdk'], 'js/1.4.1');
     assert.equal(call.headers['x-monaryo-platform'], 'web');
   });
 
@@ -392,7 +392,7 @@ describe('öznitelikler (setAttributes)', () => {
     assert.equal(call.url, `${BASE}/sdk/v1/subscribers/user%3A42%40acme/attributes`);
     assert.deepEqual(call.body, { attributes: { $email: 'ayse@example.com', favorite_team: 'Fenerbahçe', plan_hint: null } });
     assert.equal(call.headers['authorization'], `Bearer ${API_KEY}`);
-    assert.equal(call.headers['x-monaryo-sdk'], 'js/1.4.0');
+    assert.equal(call.headers['x-monaryo-sdk'], 'js/1.4.1');
     assert.equal(call.headers['x-monaryo-platform'], 'web');
     assert.equal(call.headers['content-type'], 'application/json');
   });

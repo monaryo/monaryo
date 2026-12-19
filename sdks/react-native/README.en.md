@@ -216,7 +216,7 @@ switch (paywall.result) {
 // Subscription management screen: active subscriptions, manage subscription, restore, request a refund (on Android when the refund flow is on in the console), support.
 const center = await Monaryo.presentCustomerCenter({
   supportEmail: 'support@example.com',   // EXAMPLE address; or supportUrl: 'https://example.com/support'
-  locale: 'tr',                         // optional; the device language if omitted (tr → Turkish, others → English)
+  locale: 'tr',                         // optional; the device language if omitted (30 languages; unlisted ones use English)
 });
 if (center.result === 'restored') console.log(center.customerInfo?.activeEntitlements);
 ```

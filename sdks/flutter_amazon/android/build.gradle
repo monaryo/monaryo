@@ -2,7 +2,7 @@
 // `monaryoAmazon=true` varsa eklenir; böylece aynı kod tabanından çıkan Google Play yapısına Amazon'dan hiçbir şey girmez.
 // vendor/ altındaki kaynaklar sdks/android'den `node tool/sync-native-sources.mjs` ile aynalanır.
 group 'com.monaryo.flutter.amazon'
-version '1.4.0'
+version '1.4.1'
 
 buildscript {
     repositories {

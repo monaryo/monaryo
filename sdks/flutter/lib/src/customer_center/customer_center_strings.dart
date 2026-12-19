@@ -1,6 +1,9 @@
-/// Customer Center ekranının SDK içindeki metinleri (Türkçe ve İngilizce).
+import '../sdk_language.dart';
+import 'customer_center_translations.dart';
+
+/// Customer Center ekranının SDK içindeki metinleri.
 ///
-/// Cihaz dili `tr` ise Türkçe, diğer dillerde İngilizce kullanılır.
+/// Cihaz dilinin metinleri, dil SDK'da yoksa İngilizce metinler kullanılır.
 /// Uygulama [copyWith] ile tek tek metinleri geçersiz kılabilir.
 /// `{date}` ve `{appUserId}` yer tutucuları çalışma anında doldurulur.
 class CustomerCenterStrings {
@@ -136,10 +139,13 @@ class CustomerCenterStrings {
     ),
   };
 
-  /// Dil koduna göre metinleri döndürür: `tr` → Türkçe, diğerleri →
-  /// İngilizce.
-  factory CustomerCenterStrings.forLanguage(String languageCode) =>
-      languageCode.toLowerCase() == 'tr' ? turkish : english;
+  /// Dil koduna göre metinleri döndürür (ör. `de`, `pt-BR`, `iw`); SDK'da
+  /// metni olmayan dilde İngilizce döner.
+  factory CustomerCenterStrings.forLanguage(String languageCode) {
+    final String? language = matchSdkLanguage(languageCode);
+    if (language == 'tr') return turkish;
+    return customerCenterTranslations[language] ?? english;
+  }
 
   /// Metinlerin dili.
   final String languageCode;

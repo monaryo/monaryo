@@ -458,6 +458,48 @@ void main() {
       expect(text(const Duration(days: 1), 'en'), '1 day <00:00:00>');
     });
 
+    test('SDK metinleri 30 dilde dolu, sayılı dönemler dile uygundur', () {
+      final PaywallSdkStrings en = PaywallSdkStrings.forLanguage('en');
+      for (final String lang in PaywallSdkStrings.supportedLanguages) {
+        final PaywallSdkStrings s = PaywallSdkStrings.forLanguage(lang);
+        expect(s.languageCode, lang);
+        for (final String text in <String>[
+          s.errorGeneric,
+          s.paymentPending,
+          s.unavailable,
+          s.close,
+          s.cancelCheckout,
+          s.month,
+        ]) {
+          expect(text.trim(), isNotEmpty, reason: lang);
+        }
+        if (lang != 'en') expect(s.errorGeneric, isNot(en.errorGeneric));
+        for (final PeriodUnit unit in PeriodUnit.values) {
+          for (final int count in <int>[1, 2, 3, 5, 12, 21]) {
+            final String text = s.countedPeriod(
+              SubscriptionPeriod(count, unit),
+            );
+            expect(text.trim(), isNotEmpty, reason: lang);
+            expect(text, isNot(contains('{')), reason: lang);
+          }
+        }
+      }
+      String months(String lang, int count) => PaywallSdkStrings.forLanguage(
+        lang,
+      ).period(SubscriptionPeriod(count, PeriodUnit.month));
+      expect(months('ru', 1), 'месяц');
+      expect(months('ru', 3), '3 месяца');
+      expect(months('ru', 6), '6 месяцев');
+      expect(months('ru', 21), '21 месяц');
+      expect(months('pl', 12), '12 miesięcy');
+      expect(months('cs', 3), '3 měsíce');
+      expect(months('ro', 24), '24 de luni');
+      expect(months('he', 2), 'חודשיים');
+      expect(months('ja', 3), '3か月');
+      expect(months('no', 3), '3 måneder');
+      expect(months('xx', 3), '3 months');
+    });
+
     test('çıkış teklifi oturumda bir kez ve gün sınırıyla gösterilir', () {
       final _Store store = _Store();
       final Set<String> session = <String>{};

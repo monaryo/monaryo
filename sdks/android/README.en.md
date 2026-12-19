@@ -18,7 +18,7 @@ Make sure the `google()` and `mavenCentral()` repositories are declared in `sett
 
 ```kotlin
 dependencies {
-    implementation("com.monaryo:monaryo-android:1.4.0")
+    implementation("com.monaryo:monaryo-android:1.4.1")
 }
 ```
 
@@ -368,7 +368,7 @@ fun AccountScreen(onClose: () -> Unit) {
 - Active subscriptions and entitlements (status, renewal/expiry date in the device locale, store, Sandbox/Test badge), an empty state if there is no active subscription, and loading and error (try again) states.
 - Actions: **Manage subscription** (`https://play.google.com/store/account/subscriptions?sku=<product>&package=<package>`; `managementUrl` for stores other than Play), **Restore purchases** (with a result message), **Contact support** (`supportEmail` → a `mailto:` with the `appUserId` in the subject line; otherwise `supportUrl`; hidden if neither is given). **Request a refund** is shown only when the refund flow is turned on in the console.
 - **Cancel and refund flow** (1.4.0): when turned on in the console (Purchase Setup → Customer center), **Cancel subscription** and **Request a refund** show an optional reason survey, an offer that fits the reason and the store's screen. The customer can go straight to the store at every step; if the settings cannot be read within 3 seconds the store opens without waiting. Cancelling is completed on the Play subscriptions page and refunds on Google's refund page.
-- Texts are in Turkish and English (device language Turkish → tr, others → en); they can be changed with `localeOverride` and `strings` (key → text). The light/dark theme follows the device; rows are read to the screen reader as a single unit.
+- Texts are available in 30 languages (tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az). The device language is used, the region is dropped (`pt-BR` → `pt`) and unlisted languages fall back to English; change them with `localeOverride` and `strings` (key → text). In Arabic and Hebrew the screen is laid out right to left. The light/dark theme follows the device; rows are read to the screen reader as a single unit.
 
 ### Modal presentation (React Native, Capacitor and Unity bridges)
 
@@ -499,7 +499,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.**
 1. Add the optional artifact to the app module:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.0")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
    ```
 2. Download `AppstoreAuthenticationKey.pem` (Amazon Developer Console > My Apps > app > Additional information > **View public key**) and put it in `app/src/main/assets/`. Without the file Amazon does not start purchases and logcat shows `DATA_AUTH_KEY_LOAD_FAILURE`.
 3. In the Monaryo console add the Amazon SKUs as products, link them to packages (the term SKU for subscriptions) and enter the shared key: `docs/amazon-appstore.md`.

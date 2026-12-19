@@ -1,11 +1,13 @@
-// Customer Center'ın DOM'dan bağımsız görüntü modeli: durum, abonelik satırları, görünür eylemler, tr/en metinler
+// Customer Center'ın DOM'dan bağımsız görüntü modeli: durum, abonelik satırları, görünür eylemler, yerleşik metinler
 // ve açık/koyu palet. Çizici (customer-center-render.ts) bu modeli kullanır; özel arayüzler doğrudan kullanabilir.
-import { normalizeLocaleTag } from './paywall-model.js';
+import { CUSTOMER_CENTER_TRANSLATIONS } from './customer-center-translations.js';
+import type { CustomerCenterTranslatedLocale } from './customer-center-translations.js';
+import { isRtlLocale, normalizeLocaleTag } from './paywall-model.js';
 import type { CustomerCenterConfig, CustomerCenterTarget, CustomerInfo, Store, SubscriptionStatus } from './types.js';
 import { isWebStore } from './web-product.js';
 
-/** SDK'nın içinde metni bulunan diller. Cihaz dili Türkçe ise `tr`, diğer bütün dillerde `en`. */
-export type CustomerCenterLocale = 'tr' | 'en';
+/** SDK'nın içinde metni bulunan diller. Listede olmayan dilde `en` kullanılır. */
+export type CustomerCenterLocale = 'tr' | 'en' | CustomerCenterTranslatedLocale;
 
 export type CustomerCenterColorScheme = 'light' | 'dark';
 
@@ -259,6 +261,7 @@ export const CUSTOMER_CENTER_STRINGS: Readonly<Record<CustomerCenterLocale, Read
       },
     },
   },
+  ...CUSTOMER_CENTER_TRANSLATIONS,
 };
 
 /** Customer Center paleti; değerler `#RRGGBB`. */
@@ -308,7 +311,7 @@ export type CustomerCenterState =
 export type CustomerCenterRestoreState = 'idle' | 'inProgress' | 'succeeded' | 'failed';
 
 export interface CustomerCenterModelOptions {
-  /** İstenen yerel ayar(lar); ilk etiketin dili `tr` ise Türkçe, değilse İngilizce. Varsayılan `en`. */
+  /** İstenen yerel ayar(lar); ilk etiketin dili kullanılır, SDK'da yoksa İngilizce. Varsayılan `en`. */
   locale?: string | readonly string[] | undefined;
   /** Seçilen dilin metinlerini geçersiz kılar. */
   strings?: Partial<CustomerCenterStrings> | undefined;
@@ -370,7 +373,7 @@ export interface CustomerCenterModel {
   locale: CustomerCenterLocale;
   /** Biçimlendirmede kullanılan BCP 47 etiketi (ör. `tr-TR`, `en-GB`). */
   formattingLocale: string;
-  dir: 'ltr';
+  dir: 'ltr' | 'rtl';
   colorScheme: CustomerCenterColorScheme;
   palette: CustomerCenterPalette;
   /** Kök öğeye uygulanacak CSS değişkenleri (`--monaryo-cc-*`). */
@@ -401,10 +404,21 @@ function tagsOf(requested: string | readonly string[] | undefined): string[] {
   return tags.filter((tag) => typeof tag === 'string' && tag.trim() !== '').map(normalizeLocaleTag);
 }
 
-/** İlk istenen etiketin dili `tr` ise `tr`, diğer her durumda `en`. */
+/** Eski ya da yakın dil kodları. */
+const LOCALE_ALIASES = new Map<string, CustomerCenterLocale>([['iw', 'he'], ['in', 'id'], ['no', 'nb'], ['nn', 'nb'], ['mo', 'ro']]);
+
+/** Normalleştirilmiş etiketin SDK'daki dili (ör. `pt-BR` → `pt`, `iw` → `he`). */
+function supportedLanguageOf(tag: string): CustomerCenterLocale | undefined {
+  const language = tag.split('-')[0]!;
+  const alias = LOCALE_ALIASES.get(language);
+  if (alias !== undefined) return alias;
+  return Object.prototype.hasOwnProperty.call(CUSTOMER_CENTER_STRINGS, language) ? (language as CustomerCenterLocale) : undefined;
+}
+
+/** İlk istenen etiketin dili; SDK'da metni yoksa `en`. */
 export function selectCustomerCenterLocale(requested?: string | readonly string[]): CustomerCenterLocale {
   const first = tagsOf(requested)[0];
-  return first !== undefined && first.split('-')[0] === 'tr' ? 'tr' : 'en';
+  return first === undefined ? 'en' : (supportedLanguageOf(first) ?? 'en');
 }
 
 /** Abonelik durumunun yerelleştirilmiş etiketi. Bilinmeyen durumlar olduğu gibi döner. */
@@ -520,7 +534,7 @@ export function customerCenterCssVariables(palette: CustomerCenterPalette): Reco
 export function buildCustomerCenterModel(state: CustomerCenterState, options: CustomerCenterModelOptions = {}): CustomerCenterModel {
   const locale = selectCustomerCenterLocale(options.locale);
   const strings = resolveCustomerCenterStrings(locale, options.strings);
-  const formattingLocale = tagsOf(options.locale).find((tag) => tag.split('-')[0] === locale) ?? locale;
+  const formattingLocale = tagsOf(options.locale).find((tag) => supportedLanguageOf(tag) === locale) ?? locale;
   const colorScheme: CustomerCenterColorScheme = options.colorScheme === 'dark' ? 'dark' : 'light';
   const palette = { ...CUSTOMER_CENTER_PALETTES[colorScheme] };
   const date = (iso: string | null) => (iso === null ? null : formatDate(iso, formattingLocale, options.timeZone));
@@ -623,7 +637,7 @@ export function buildCustomerCenterModel(state: CustomerCenterState, options: Cu
   return {
     locale,
     formattingLocale,
-    dir: 'ltr',
+    dir: isRtlLocale(locale) ? 'rtl' : 'ltr',
     colorScheme,
     palette,
     cssVariables: customerCenterCssVariables(palette),

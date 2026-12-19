@@ -482,7 +482,7 @@ public data class CustomerCenterOptions(
     val supportEmail: String? = null,
     /** Destek adresi (https); e-posta verilmediyse kullanılır. İkisi de yoksa destek satırı gizlenir. */
     val supportUrl: String? = null,
-    /** Metin dili (`tr` ya da `en`, ör. `tr-TR`); verilmezse cihaz dili Türkçe ise Türkçe, değilse İngilizce. */
+    /** Metin dili (ör. `de` ya da `pt-BR`); verilmezse cihaz dili. SDK'da metni olmayan dil İngilizceye düşer. */
     val locale: String? = null,
     /** Anahtar bazında metin geçersiz kılmaları (anahtarlar yerel SDK'larla aynıdır). */
     val strings: Map<String, String> = emptyMap(),

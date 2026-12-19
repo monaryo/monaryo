@@ -4,6 +4,18 @@ Monaryo Android SDK'sındaki (`com.monaryo:monaryo-android`) tüm önemli deği�
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarını, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarını izler.
 
+## [1.4.1] - 2026-12-19
+
+### Added
+
+- Customer Center metinleri 30 dilde: tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az. Daha önce yalnız Türkçe ve İngilizceydi.
+  Bölge eki atılır, SDK'da olmayan dil İngilizceye düşer; metin geçersiz kılmaları aynen çalışır.
+- Paywall'un SDK'dan gelen metinleri (dönem adları, hata iletileri, video düğmeleri) 30 dilde.
+
+### Fixed
+
+- Customer Center Arapça ve İbranicede uygulamanın yönünden bağımsız olarak sağdan sola çizilir.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added

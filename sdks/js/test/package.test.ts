@@ -13,7 +13,7 @@ describe('paket çıktıları', () => {
     assert.equal(typeof client.MonaryoError, 'function');
     assert.equal(typeof server.MonaryoServer, 'function');
     assert.equal(typeof server.verifyWebhook, 'function');
-    assert.equal(client.SDK_VERSION, '1.4.0');
+    assert.equal(client.SDK_VERSION, '1.4.1');
   });
 
   it('paywall dışa aktarımları iki çıktıda da bulunur', async () => {
@@ -71,7 +71,7 @@ describe('paket çıktıları', () => {
       }
       assert.equal(entry.SIGNATURE_VERSION, 'monaryo-sdk-signature-v1');
       assert.equal(entry.SIGNATURE_MAX_CLOCK_SKEW_MS, 300_000);
-      assert.deepEqual(Object.keys(entry.CUSTOMER_CENTER_STRINGS).sort(), ['en', 'tr']);
+      assert.equal(Object.keys(entry.CUSTOMER_CENTER_STRINGS).length, 30);
     }
     const server = require('@monaryo/sdk/server');
     assert.equal(server.verifyResponseSignature, undefined, 'sunucu girişinde yanıt imzası doğrulaması yok (msk_ yanıtları imzasız)');

@@ -1,6 +1,6 @@
 name: monaryo_flutter_amazon
 description: Monaryo Flutter SDK'sına Amazon Appstore satın almasını ekleyen isteğe bağlı paket (yalnız Android).
-version: 1.4.0
+version: 1.4.1
 homepage: https://monaryo.com
 topics:
   - in-app-purchase
@@ -14,7 +14,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  monaryo_flutter: ^1.4.0
+  monaryo_flutter: ^1.4.1
 
 dev_dependencies:
   flutter_test:

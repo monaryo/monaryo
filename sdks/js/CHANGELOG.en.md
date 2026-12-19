@@ -4,6 +4,14 @@ Notable changes to the `@monaryo/sdk` package are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-19
+
+### Added
+
+- Customer Center texts in 30 languages: tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az. Previously only Turkish and English.
+  The region is dropped and languages missing from the SDK fall back to English; text overrides work as before.
+- The `CustomerCenterLocale` type now covers 30 languages; `CustomerCenterModel.dir` is `rtl` in Arabic and Hebrew.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added

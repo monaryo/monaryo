@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
  */
 public object Monaryo {
     /** Paket sürümü. */
-    public const val SDK_VERSION: String = "1.4.0"
+    public const val SDK_VERSION: String = "1.4.1"
 
     private val lock = SynchronizedObject()
     private var client: MonaryoClient? = null

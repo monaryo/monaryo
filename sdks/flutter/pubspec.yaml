@@ -1,6 +1,6 @@
 name: monaryo_flutter
 description: Monaryo abonelik ve uygulama içi satın alma altyapısı için resmi Flutter SDK'sı.
-version: 1.4.0
+version: 1.4.1
 homepage: https://monaryo.com
 topics:
   - in-app-purchase

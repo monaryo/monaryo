@@ -436,8 +436,8 @@ const center = await Monaryo.presentCustomerCenter({ supportEmail: 'support@exam
 - The screen closes on purchase, restore or dismissal and the result is returned once. If the screen cannot be shown (no offering or
   paywall, no active window/Activity), the promise is not rejected; `result: 'error'` and `error` (`MonaryoError`) are returned.
   If `configure` was not called, it is rejected with `not_configured`.
-- Customer Center texts are in Turkish and English (`tr` if `locale` is Turkish, `en` for other languages); the light/dark theme and
-  accessibility come from the native SDKs. `supportUrl` must be `https`.
+- Customer Center texts are available in 30 languages (the device language if `locale` is omitted; the region is dropped and unlisted
+  languages fall back to English); the light/dark theme and accessibility come from the native SDKs. `supportUrl` must be `https`.
 
 Countdown, video, carousel, plan tabs, conditional visibility and exit offer (1.4.0) are set up in the console; the app needs no code.
 If the exit offer is shown, the result is returned when the second screen closes. If your texts use `{{custom.name}}`, provide the

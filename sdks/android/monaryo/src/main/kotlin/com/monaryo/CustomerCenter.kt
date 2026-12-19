@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,6 +66,8 @@ import com.monaryo.internal.CustomerCenterRenderModel
 import com.monaryo.internal.CustomerCenterRow
 import com.monaryo.internal.CustomerCenterStrings
 import com.monaryo.internal.CustomerCenterTarget
+import com.monaryo.internal.PaywallRenderModel
+import com.monaryo.internal.SdkLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -85,7 +89,7 @@ public data class CustomerCenterOptions @JvmOverloads constructor(
     val supportEmail: String? = null,
     /** Destek adresi (https); e-posta verilmediyse kullanılır. İkisi de yoksa destek satırı gizlenir. */
     val supportUrl: String? = null,
-    /** Metin dili ve tarih biçimi için yerel ayar; verilmezse cihaz yerel ayarı (Türkçe → tr, diğer → en). */
+    /** Metin dili ve tarih biçimi için yerel ayar; verilmezse cihazınki. SDK'da metni olmayan dil İngilizceye düşer. */
     val localeOverride: Locale? = null,
     /** Anahtar bazında metin geçersiz kılmaları. */
     val strings: Map<String, String> = emptyMap(),
@@ -249,91 +253,96 @@ internal fun CustomerCenterHost(
         scope.launch { handle(controller.start(kind, target)) }
     }
 
+    // Metinlerin dili uygulamanınkinden farklı olabilir; dil SDK'da yoksa uygulamanın yönü korunur.
+    val layoutDirection = SdkLanguage.match(locale.language)?.let(PaywallRenderModel::layoutDirectionFor)
+        ?: LocalLayoutDirection.current
     val dark = isSystemInDarkTheme()
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (edgeToEdge) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = strings["title"],
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
-                    if (onDismiss != null) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.semantics { contentDescription = strings["close"] },
-                        ) {
-                            CloseGlyph(MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                when (val current = state) {
-                    is CustomerCenterState.Loading -> Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = strings["loading"] })
-                    }
-                    is CustomerCenterState.Failed -> Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    ) {
-                        Text(strings["error.title"], style = MaterialTheme.typography.titleMedium)
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (edgeToEdge) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            strings["error.message"],
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = strings["title"],
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        Button(onClick = { reloadToken++ }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(strings["retry"])
+                        if (onDismiss != null) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.semantics { contentDescription = strings["close"] },
+                            ) {
+                                CloseGlyph(MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                    is CustomerCenterState.Loaded -> flow?.let { session ->
-                        CustomerCenterFlowContent(
-                            session = session,
-                            strings = strings,
-                            busy = flowBusy,
-                            onAnswer = { reason, comment -> handle(controller.answer(reason, comment)) },
-                            onAccept = {
-                                restoreMessage = null
-                                scope.launch { handle(controller.accept()) }
-                            },
-                            onContinue = { handle(controller.skip()) },
-                            onBack = {
-                                restoreMessage = null
-                                controller.close()
-                            },
-                        )
-                        restoreMessage?.let { StatusMessage(it) }
-                    } ?: run {
-                        val model = remember(current.info, strings, options, locale, centerConfig) {
-                            CustomerCenterRenderModel.create(current.info, options, locale, context.packageName, config = centerConfig)
+                    when (val current = state) {
+                        is CustomerCenterState.Loading -> Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = strings["loading"] })
                         }
-                        LoadedContent(
-                            model = model,
-                            restoring = restoring,
-                            flowBusy = flowBusy,
-                            restoreMessage = restoreMessage,
-                            onAction = { action ->
-                                when (action.type) {
-                                    CustomerCenterActionType.RESTORE_PURCHASES -> restore()
-                                    CustomerCenterActionType.CANCEL_SUBSCRIPTION ->
-                                        action.target?.let { startFlow(CustomerCenterFlowKind.CANCEL, it) }
-                                    CustomerCenterActionType.REQUEST_REFUND ->
-                                        action.target?.let { startFlow(CustomerCenterFlowKind.REFUND, it) }
-                                    else -> action.url?.let(::open)
-                                }
-                            },
-                        )
+                        is CustomerCenterState.Failed -> Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        ) {
+                            Text(strings["error.title"], style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                strings["error.message"],
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(onClick = { reloadToken++ }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(strings["retry"])
+                            }
+                        }
+                        is CustomerCenterState.Loaded -> flow?.let { session ->
+                            CustomerCenterFlowContent(
+                                session = session,
+                                strings = strings,
+                                busy = flowBusy,
+                                onAnswer = { reason, comment -> handle(controller.answer(reason, comment)) },
+                                onAccept = {
+                                    restoreMessage = null
+                                    scope.launch { handle(controller.accept()) }
+                                },
+                                onContinue = { handle(controller.skip()) },
+                                onBack = {
+                                    restoreMessage = null
+                                    controller.close()
+                                },
+                            )
+                            restoreMessage?.let { StatusMessage(it) }
+                        } ?: run {
+                            val model = remember(current.info, strings, options, locale, centerConfig) {
+                                CustomerCenterRenderModel.create(current.info, options, locale, context.packageName, config = centerConfig)
+                            }
+                            LoadedContent(
+                                model = model,
+                                restoring = restoring,
+                                flowBusy = flowBusy,
+                                restoreMessage = restoreMessage,
+                                onAction = { action ->
+                                    when (action.type) {
+                                        CustomerCenterActionType.RESTORE_PURCHASES -> restore()
+                                        CustomerCenterActionType.CANCEL_SUBSCRIPTION ->
+                                            action.target?.let { startFlow(CustomerCenterFlowKind.CANCEL, it) }
+                                        CustomerCenterActionType.REQUEST_REFUND ->
+                                            action.target?.let { startFlow(CustomerCenterFlowKind.REFUND, it) }
+                                        else -> action.url?.let(::open)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }

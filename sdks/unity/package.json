@@ -1,6 +1,6 @@
 {
   "name": "com.monaryo.unity",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "displayName": "Monaryo",
   "description": "Monaryo abonelik ve uygulama içi satın alma SDK'sı: iOS'ta StoreKit 2 (MonaryoSwift), Android'de Play Billing 8 (Kotlin SDK), Unity Editor'de Monaryo Test Store, masaüstü ve WebGL'de web ödemesi (Stripe, Paddle, iyzico). Task tabanlı C# API, yerel paywall ve Customer Center, mağaza teklifleri, imzalı yanıt doğrulaması, tek tip hata kodları, CustomerInfo dinleyicisi.",
   "unity": "6000.3",

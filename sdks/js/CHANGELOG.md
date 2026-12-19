@@ -4,6 +4,14 @@
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürümleme
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uyar.
 
+## [1.4.1] - 2026-12-19
+
+### Added
+
+- Customer Center metinleri 30 dilde: tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az. Daha önce yalnız Türkçe ve İngilizceydi.
+  Bölge eki atılır, SDK'da olmayan dil İngilizceye düşer; metin geçersiz kılmaları aynen çalışır.
+- `CustomerCenterLocale` türü 30 dile genişledi; `CustomerCenterModel.dir` Arapça ve İbranicede `rtl` olur.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added

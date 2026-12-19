@@ -12,7 +12,7 @@ Backend (`services/api`, alan `purchases`) ve tüm SDK'lar bu belgeye birebir uy
   - **Gizli anahtar** `msk_` ile başlar. Yalnız sunucuda kullanılır; mobil/web SDK'ları `msk_` ile başlatılmayı reddeder.
   - Anahtar uygulamayı (application) ve ortamı (`sandbox` / `production`) belirler; istemci ayrıca ortam göndermez.
 - SDK'lar her istekte şu başlıkları gönderir:
-  - `X-Monaryo-SDK: <dil>/<sürüm>`. Örnek: `swift/1.4.0`, `kotlin/1.4.0`, `flutter/1.4.0`, `js/1.4.0`, `unity/1.4.0`.
+  - `X-Monaryo-SDK: <dil>/<sürüm>`. Örnek: `swift/1.4.1`, `kotlin/1.4.1`, `flutter/1.4.1`, `js/1.4.1`, `unity/1.4.1`.
     React Native, Capacitor ve Kotlin Multiplatform yerel katmanda Swift/Kotlin SDK'sının başlığını gönderir.
   - `X-Monaryo-Platform: ios | android | web | macos | windows | linux | server`. Masaüstü istemci kendi işletim sistemini
     bildirir. Sunucu bilinmeyen değeri hata vermeden boş sayar.
@@ -1110,6 +1110,7 @@ Tüm yazma işlemleri denetim kaydına `api_key:<anahtar kimliği>` aktörüyle 
 | `POST /server/v1/subscribers/{appUserId}/wallet/revoke` | Cüzdandan sanal para geri alır (4.5) |
 | `POST /server/v1/web-links/{linkId}/urls` | Kimlikli satın alma bağlantısı için kullanıcıya özel adres üretir (4.7) |
 | `POST /server/v1/web-redemptions` | Anonim web satın almasını kullanıcıya bağlar (4.7) |
+| `POST /server/v1/usage-events` | Özel kullanım (ölçüm) olaylarını kaydeder (4.8) |
 
 `transactionId`, `transactions[].id` alanındaki Monaryo işlem kimliğidir (uuid).
 `transactions[]` öğesi: `id`, `store`, `environment`, `productId`, `productType`, `transactionId`, `originalTransactionId`, `status`, `purchasedAt`, `expiresAt`, `revokedAt`, `willRenew`, `priceMicros`, `currency`.
@@ -1218,6 +1219,24 @@ yalnız kendi oturumunuzla doğruladığınız kullanıcıya verin. Bağlantı y
 
 Yanıt ve kurallar 3.16 ile aynıdır. `checkoutId`, kodunu kaybeden alıcıya destek içindir; alıcının kimliğini önce siz doğrularsınız. Oturum yoksa
 ya da anonim değilse `404 checkout_not_found`, ödeme bitmediyse `409 checkout_not_completed` döner.
+
+### 4.8 Özel kullanım (ölçüm) olayları
+
+`POST /server/v1/usage-events` kendi kullanım bazlı faturalamanız için ölçtüğünüz olayları kaydeder (yalnız `msk_`; açık anahtarla
+`403 public_key_not_allowed`). Satın alma, yenileme ve hak olayları bu sayıma girmez.
+
+```json
+{ "events": [ { "id": "evt_01", "meter": "api.calls", "appUserId": "user_42", "quantity": 3, "occurredAt": "2026-12-18T09:30:00Z" } ] }
+```
+
+- `id`: uygulama içinde tekil olay kimliği (`[A-Za-z0-9._:-]`, en çok 128). Aynı olay yeniden gönderilirse ikinci kez sayılmaz.
+- `meter`: küçük harfle başlayan ölçüm adı (`[a-z][a-z0-9_.-]`, en çok 63). `appUserId` isteğe bağlıdır.
+- `quantity`: 1–1.000.000.000, varsayılan 1. `occurredAt`: en çok 35 gün geçmiş, en çok 10 dakika ileri; varsayılan alındığı an.
+- Tek istekte en çok 1000 olay. Yanıt: `{ "accepted": 1, "duplicates": 0 }`.
+
+Planınıza dahil aylık olay sayısı olay adedine göre (miktardan bağımsız) ve olayın alındığı aya göre sayılır. Aşım ücreti yalnız
+çalışma alanı Faturalama > Plan ekranında (ya da MCP `set_overage_approval` ile) onay verdiyse faturaya yansır; onay yoksa olaylar yine
+kabul edilir, ücret çıkmaz ve kritik haklar bu nedenle kapatılmaz.
 
 ## 5. Monaryo'dan geliştiriciye webhook
 
@@ -1549,14 +1568,14 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 
 | SDK | Sürüm | Paket | Platform alt sınırı | Sözleşme özellikleri |
 |---|---|---|---|---|
-| Swift | 1.4.0 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin (Android) | 1.4.0 | `com.monaryo:monaryo-android`; isteğe bağlı `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Flutter | 1.4.0 | `monaryo_flutter`; isteğe bağlı `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: web ve masaüstü), 7.1–7.2 (iade Apple'ın web sayfasında; Apple promosyon iOS 17.4+), 7.4, 7.5–7.6 |
-| TypeScript (web + Node) | 1.4.0 | `@monaryo/sdk` | Node ≥18 (imza doğrulama ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| React Native | 1.4.0 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); Swift 1.4.0 + Kotlin 1.4.0 aynası | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Capacitor | 1.4.0 | `@monaryo/capacitor` | Capacitor 9+; Swift 1.4.0 + Kotlin 1.4.0 aynası + `@monaryo/sdk` 1.4.0 (web) | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: yalnız web), 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin Multiplatform | 1.4.0 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; Swift 1.4.0 + Kotlin 1.4.0 yerel SDK'ları üzerinde | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Unity | 1.4.0 | `com.monaryo.unity` | Unity 6000.3; Swift 1.4.0 + Kotlin 1.4.0 aynası; Editor/masaüstü/WebGL C# | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: WebGL, masaüstü, Editor), 7.1–7.2 (Editor'de hazır ekran yok), 7.4, 7.5–7.6 |
+| Swift | 1.4.1 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin (Android) | 1.4.1 | `com.monaryo:monaryo-android`; isteğe bağlı `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Flutter | 1.4.1 | `monaryo_flutter`; isteğe bağlı `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: web ve masaüstü), 7.1–7.2 (iade Apple'ın web sayfasında; Apple promosyon iOS 17.4+), 7.4, 7.5–7.6 |
+| TypeScript (web + Node) | 1.4.1 | `@monaryo/sdk` | Node ≥18 (imza doğrulama ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| React Native | 1.4.1 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); Swift 1.4.1 + Kotlin 1.4.1 aynası | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Capacitor | 1.4.1 | `@monaryo/capacitor` | Capacitor 9+; Swift 1.4.1 + Kotlin 1.4.1 aynası + `@monaryo/sdk` 1.4.1 (web) | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: yalnız web), 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin Multiplatform | 1.4.1 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; Swift 1.4.1 + Kotlin 1.4.1 yerel SDK'ları üzerinde | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Unity | 1.4.1 | `com.monaryo.unity` | Unity 6000.3; Swift 1.4.1 + Kotlin 1.4.1 aynası; Editor/masaüstü/WebGL C# | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: WebGL, masaüstü, Editor), 7.1–7.2 (Editor'de hazır ekran yok), 7.4, 7.5–7.6 |
 
 1.0.0 SDK'ları 1.1 sunucusuyla çalışmaya devam eder: imza başlıklarını ve yeni uçları yok sayarlar.
 1.1.0 SDK'ları 1.2 sunucusuyla, 1.2.0 SDK'ları da yerleşimleri tanımayan sunucuyla çalışır: yeni alanlar isteğe bağlıdır.

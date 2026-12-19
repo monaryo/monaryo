@@ -1,4 +1,6 @@
 import { describe, it } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import {
   CUSTOMER_CENTER_STRINGS,
@@ -30,12 +32,48 @@ function subscription(patch: Partial<SubscriptionInfo>): SubscriptionInfo {
 const UTC = { timeZone: 'UTC' };
 
 describe('Customer Center: görüntü modeli', () => {
-  it('yerel ayar: ilk dil Türkçe ise tr, diğerlerinde en', () => {
-    assert.equal(selectCustomerCenterLocale('tr-TR'), 'tr');
-    assert.equal(selectCustomerCenterLocale(['TR_tr', 'en']), 'tr');
-    assert.equal(selectCustomerCenterLocale(['de-DE', 'tr-TR']), 'en');
-    assert.equal(selectCustomerCenterLocale(undefined), 'en');
-    assert.deepEqual(Object.keys(CUSTOMER_CENTER_STRINGS.tr).sort(), Object.keys(CUSTOMER_CENTER_STRINGS.en).sort());
+  it('yerel ayar: yalnız ilk etiket, bölge eki atılır, eski kodlar eşlenir, bilinmeyen dil en', () => {
+    const expected: [string | string[] | undefined, string][] = [
+      ['tr-TR', 'tr'], [['TR_tr', 'en'], 'tr'], [['de-DE', 'tr-TR'], 'de'], ['pt-BR', 'pt'], ['zh-Hans-CN', 'zh'], ['zh-TW', 'zh'],
+      ['nb-NO', 'nb'], ['no', 'nb'], ['nn-NO', 'nb'], ['iw', 'he'], ['he-IL', 'he'], ['in', 'id'],
+      [['sw-KE', 'tr'], 'en'], ['constructor', 'en'], [undefined, 'en'],
+    ];
+    for (const [tag, locale] of expected) assert.equal(selectCustomerCenterLocale(tag), locale, String(tag));
+  });
+
+  it('30 dilin hepsinde aynı anahtarlar, dolu metin ve aynı yer tutucular vardır', () => {
+    // Anahtar yolu → metin; iç içe neden ve teklif metinleri de düzleştirilir.
+    const flatten = (value: object, prefix = ''): Map<string, string> =>
+      new Map(Object.entries(value).flatMap(([key, item]) =>
+        typeof item === 'string' ? [[prefix + key, item] as [string, string]] : [...flatten(item as object, `${prefix}${key}.`)]));
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    const english = flatten(CUSTOMER_CENTER_STRINGS.en);
+    assert.equal(Object.keys(CUSTOMER_CENTER_STRINGS).length, 30);
+    for (const [locale, strings] of Object.entries(CUSTOMER_CENTER_STRINGS)) {
+      const table = flatten(strings);
+      assert.deepEqual([...table.keys()].sort(), [...english.keys()].sort(), locale);
+      assert.ok(locale === 'en' || strings.cancelSubscription !== CUSTOMER_CENTER_STRINGS.en.cancelSubscription, locale);
+      for (const [key, text] of table) {
+        // Yalnız İngilizce metnin de boş olduğu alan (mesaj teklifinin gövdesi) boş olabilir.
+        assert.equal(text.trim() === '', english.get(key) === '', `${locale}.${key}`);
+        assert.deepEqual(placeholders(text), placeholders(english.get(key)!), `${locale}.${key}`);
+      }
+    }
+  });
+
+  it("SDK'ların üretilen metin dosyaları sdks/i18n kaynağıyla günceldir", () => {
+    const script = fileURLToPath(new URL('../../i18n/generate.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, [script, '--check'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  });
+
+  it('Arapça ve İbranicede model sağdan sola çizilir; tarih istenen bölgenin biçimindedir', () => {
+    const build = (locale: string) => buildCustomerCenterModel({ status: 'loaded', customerInfo: customerInfo() }, { locale, ...UTC });
+    assert.equal(build('ar-EG').dir, 'rtl');
+    assert.equal(build('iw-IL').dir, 'rtl');
+    assert.equal(build('iw-IL').formattingLocale, 'iw-IL');
+    assert.equal(build('de-AT').dir, 'ltr');
+    assert.equal(build('de-AT').formattingLocale, 'de-AT');
   });
 
   it('etkin aboneliği durum, yenilenme tarihi, mağaza ve eylemlerle gösterir (tr)', () => {
@@ -305,8 +343,8 @@ describe('Customer Center: web aboneliği', () => {
   const web = (store: string) =>
     customerInfo({ managementUrl: null, activeEntitlements: {}, subscriptions: [subscription({ store: store as never, productId: 'premium_monthly' })] });
 
-  it('mağaza adı ve yönetim açıklaması iki dilde de gösterilir', () => {
-    for (const locale of ['tr', 'en'] as const) {
+  it('mağaza adı ve yönetim açıklaması seçilen dilde gösterilir', () => {
+    for (const locale of ['tr', 'en', 'nl'] as const) {
       for (const store of ['stripe', 'paddle', 'iyzico']) {
         const model = buildCustomerCenterModel({ status: 'loaded', customerInfo: web(store) }, { locale, ...UTC });
         assert.equal(model.subscriptions[0]!.storeLabel, 'Web', store);

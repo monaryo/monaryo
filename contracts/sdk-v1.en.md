@@ -12,7 +12,7 @@ The backend (`services/api`, domain `purchases`) and all SDKs follow this docume
   - A **secret key** starts with `msk_`. It is used on servers only; the mobile/web SDKs refuse to be initialized with an `msk_` key.
   - The key determines the application and the environment (`sandbox` / `production`); the client does not send the environment separately.
 - SDKs send these headers with every request:
-  - `X-Monaryo-SDK: <language>/<version>`. Examples: `swift/1.4.0`, `kotlin/1.4.0`, `flutter/1.4.0`, `js/1.4.0`, `unity/1.4.0`.
+  - `X-Monaryo-SDK: <language>/<version>`. Examples: `swift/1.4.1`, `kotlin/1.4.1`, `flutter/1.4.1`, `js/1.4.1`, `unity/1.4.1`.
     React Native, Capacitor and Kotlin Multiplatform send the header of the Swift/Kotlin SDK in their native layer.
   - `X-Monaryo-Platform: ios | android | web | macos | windows | linux | server`. A desktop client reports its own operating
     system. The server treats an unknown value as empty without returning an error.
@@ -1117,6 +1117,7 @@ All write operations are recorded in the audit log with the actor `api_key:<key 
 | `POST /server/v1/subscribers/{appUserId}/wallet/revoke` | Takes virtual currency back from the wallet (4.5) |
 | `POST /server/v1/web-links/{linkId}/urls` | Creates a user-specific URL for an identified purchase link (4.7) |
 | `POST /server/v1/web-redemptions` | Attaches an anonymous web purchase to a user (4.7) |
+| `POST /server/v1/usage-events` | Records custom usage (metering) events (4.8) |
 
 `transactionId` is the Monaryo transaction ID (uuid) in the `transactions[].id` field.
 A `transactions[]` item: `id`, `store`, `environment`, `productId`, `productType`, `transactionId`, `originalTransactionId`, `status`, `purchasedAt`, `expiresAt`, `revokedAt`, `willRenew`, `priceMicros`, `currency`.
@@ -1227,6 +1228,24 @@ to a user you have verified with your own session. If the link does not exist: `
 
 The response and the rules are the same as in 3.16. `checkoutId` is for helping a buyer who lost the code; verify who the buyer is first. If the
 checkout does not exist or is not anonymous: `404 checkout_not_found`; if the payment is not finished: `409 checkout_not_completed`.
+
+### 4.8 Custom usage (metering) events
+
+`POST /server/v1/usage-events` records the events you meter for your own usage-based billing (`msk_` only; a public key gets
+`403 public_key_not_allowed`). Purchase, renewal and entitlement events are not counted here.
+
+```json
+{ "events": [ { "id": "evt_01", "meter": "api.calls", "appUserId": "user_42", "quantity": 3, "occurredAt": "2026-12-18T09:30:00Z" } ] }
+```
+
+- `id`: event id unique within the app (`[A-Za-z0-9._:-]`, at most 128). Sending the same event again does not count it twice.
+- `meter`: meter name starting with a lowercase letter (`[a-z][a-z0-9_.-]`, at most 63). `appUserId` is optional.
+- `quantity`: 1–1,000,000,000, default 1. `occurredAt`: at most 35 days in the past and 10 minutes ahead; defaults to the time received.
+- At most 1000 events per request. Response: `{ "accepted": 1, "duplicates": 0 }`.
+
+Your plan's included monthly events are counted per event (not per quantity) in the month the event is received. The overage fee is
+billed only if the workspace approved it under Billing > Plan (or with the MCP tool `set_overage_approval`); without approval events are
+still accepted, no fee is billed and critical entitlements are never turned off for this reason.
 
 ## 5. Webhooks from Monaryo to the developer
 
@@ -1560,14 +1579,14 @@ Offers and verification surface (3.7–3.9):
 
 | SDK | Version | Package | Minimum platform | Contract features |
 |---|---|---|---|---|
-| Swift | 1.4.0 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin (Android) | 1.4.0 | `com.monaryo:monaryo-android`; optional `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Flutter | 1.4.0 | `monaryo_flutter`; optional `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: Android only; web payments: web and desktop), 7.1–7.2 (refunds on Apple's web page; Apple promotional offers on iOS 17.4+), 7.4, 7.5–7.6 |
-| TypeScript (web + Node) | 1.4.0 | `@monaryo/sdk` | Node ≥18 (signature verification ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| React Native | 1.4.0 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); mirror of Swift 1.4.0 + Kotlin 1.4.0 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Capacitor | 1.4.0 | `@monaryo/capacitor` | Capacitor 9+; mirror of Swift 1.4.0 + Kotlin 1.4.0 + `@monaryo/sdk` 1.4.0 (web) | 3.1–3.14 (Amazon: Android only; web payments: web only), 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin Multiplatform | 1.4.0 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; on top of the native Swift 1.4.0 + Kotlin 1.4.0 SDKs | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Unity | 1.4.0 | `com.monaryo.unity` | Unity 6000.3; mirror of Swift 1.4.0 + Kotlin 1.4.0; Editor/desktop/WebGL C# | 3.1–3.14 (Amazon: Android only; web payments: WebGL, desktop, Editor), 7.1–7.2 (no prebuilt screens in the Editor), 7.4, 7.5–7.6 |
+| Swift | 1.4.1 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin (Android) | 1.4.1 | `com.monaryo:monaryo-android`; optional `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Flutter | 1.4.1 | `monaryo_flutter`; optional `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: Android only; web payments: web and desktop), 7.1–7.2 (refunds on Apple's web page; Apple promotional offers on iOS 17.4+), 7.4, 7.5–7.6 |
+| TypeScript (web + Node) | 1.4.1 | `@monaryo/sdk` | Node ≥18 (signature verification ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| React Native | 1.4.1 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); mirror of Swift 1.4.1 + Kotlin 1.4.1 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Capacitor | 1.4.1 | `@monaryo/capacitor` | Capacitor 9+; mirror of Swift 1.4.1 + Kotlin 1.4.1 + `@monaryo/sdk` 1.4.1 (web) | 3.1–3.14 (Amazon: Android only; web payments: web only), 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin Multiplatform | 1.4.1 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; on top of the native Swift 1.4.1 + Kotlin 1.4.1 SDKs | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Unity | 1.4.1 | `com.monaryo.unity` | Unity 6000.3; mirror of Swift 1.4.1 + Kotlin 1.4.1; Editor/desktop/WebGL C# | 3.1–3.14 (Amazon: Android only; web payments: WebGL, desktop, Editor), 7.1–7.2 (no prebuilt screens in the Editor), 7.4, 7.5–7.6 |
 
 1.0.0 SDKs continue to work with the 1.1 server: they ignore the signature headers and the new endpoints.
 1.1.0 SDKs work with a 1.2 server, and 1.2.0 SDKs work with a server that does not know placements: the new fields are optional.

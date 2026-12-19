@@ -25,7 +25,7 @@ class MonaryoApiTest {
         assertEquals("GET", req.method)
         assertEquals("https://api.test/sdk/v1/subscribers/%24anon%3A3f1c%209", req.url)
         assertEquals("Bearer mpk_abc", req.headers["Authorization"])
-        assertEquals("kotlin/1.4.0", req.headers["X-Monaryo-SDK"])
+        assertEquals("kotlin/1.4.1", req.headers["X-Monaryo-SDK"])
         assertEquals("android", req.headers["X-Monaryo-Platform"])
         assertNull(req.headers["Idempotency-Key"])
     }

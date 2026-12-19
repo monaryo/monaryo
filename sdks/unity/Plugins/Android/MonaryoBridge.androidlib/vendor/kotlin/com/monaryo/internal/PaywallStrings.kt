@@ -71,7 +71,30 @@ internal class PaywallSdkStrings private constructor(
         if (period.count == 1) singular.getValue(period.unit) else plural(period.count, period.unit)
 
     companion object {
-        fun forLanguage(language: String): PaywallSdkStrings = TABLE[language.lowercase()] ?: TABLE.getValue("en")
+        fun forLanguage(language: String): PaywallSdkStrings {
+            val supported = SdkLanguage.match(language) ?: SdkLanguage.FALLBACK
+            return TABLE[supported] ?: PaywallTranslations.strings(supported) ?: TABLE.getValue(SdkLanguage.FALLBACK)
+        }
+
+        /** [PaywallTranslations] satırları için; çoğul çekim [forms] ile seçilir. */
+        fun translated(
+            names: List<String>,
+            forms: PluralForms,
+            purchaseFailed: String,
+            restoreFailed: String,
+            processing: String,
+            playVideo: String,
+            pauseVideo: String,
+        ) = PaywallSdkStrings(
+            singular = PeriodUnit.entries.zip(names).toMap(),
+            plural = forms::format,
+            purchaseFailed = purchaseFailed,
+            restoreFailed = restoreFailed,
+            processing = processing,
+            playVideo = playVideo,
+            pauseVideo = pauseVideo,
+            oneDay = forms.one?.let { forms.format(1, PeriodUnit.DAY) } ?: "1 ${names[PeriodUnit.DAY.ordinal]}",
+        )
 
         private fun simple(
             singular: List<String>,
@@ -259,5 +282,37 @@ internal class PaywallSdkStrings private constructor(
                 else -> "$n ${many.getValue(unit)}"
             }
         }
+    }
+}
+
+/**
+ * Sayılı dönem biçimleri; listeler [PeriodUnit] sırasındadır ve `{count}` yer tutucusu içerir. Dilin ayırmadığı
+ * biçimler boş bırakılır, o durumda [other] kullanılır. Dönem sayıları tam sayı olduğundan kesirli kural yoktur.
+ */
+internal class PluralForms(
+    private val language: String,
+    private val other: List<String>,
+    val one: List<String>? = null,
+    private val two: List<String>? = null,
+    private val few: List<String>? = null,
+) {
+    fun format(count: Int, unit: PeriodUnit): String {
+        val forms = when {
+            isOne(count) -> one
+            count == 2 && two != null -> two
+            isFew(count) -> few
+            else -> null
+        } ?: other
+        return forms[unit.ordinal].replace("{count}", count.toString())
+    }
+
+    private fun isOne(count: Int): Boolean =
+        if (language == "uk") count % 10 == 1 && count % 100 != 11 else count == 1
+
+    private fun isFew(count: Int): Boolean = when (language) {
+        "uk", "pl" -> count % 10 in 2..4 && count % 100 !in 12..14
+        "cs" -> count in 2..4
+        "ro" -> count == 0 || count % 100 in 1..19
+        else -> false
     }
 }

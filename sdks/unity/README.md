@@ -24,13 +24,13 @@ satın alma, hak açılması ve dinleyiciler Editor'den çıkmadan gerçek sunuc
 Package Manager > **Add package from git URL…**:
 
 ```
-https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.0
+https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.1
 ```
 
 ya da `Packages/manifest.json`:
 
 ```json
-{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.0" } }
+{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.1" } }
 ```
 
 Ardından Player Settings'te **iOS > Target minimum iOS Version ≥ 15.0** ve **Android > Minimum API Level ≥ 24**

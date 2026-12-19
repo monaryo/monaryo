@@ -657,7 +657,7 @@ namespace MonaryoSdk
         /// <summary>Destek adresi (https); e-posta verilmediyse kullanılır. İkisi de yoksa destek satırı gizlenir.</summary>
         public string SupportUrl { get; set; }
 
-        /// <summary>Metin dili (<c>tr</c> ya da <c>en</c>, ör. <c>tr-TR</c>); verilmezse cihaz dili Türkçe ise Türkçe, değilse İngilizce.</summary>
+        /// <summary>Metin dili (ör. <c>de</c> ya da <c>pt-BR</c>); verilmezse cihaz dili. SDK'da metni olmayan dil İngilizceye düşer.</summary>
         public string LocaleOverride { get; set; }
 
         /// <summary>Anahtar bazında metin geçersiz kılmaları (anahtarlar yerel SDK'larla aynıdır).</summary>

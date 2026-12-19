@@ -1,6 +1,6 @@
 {
   "name": "@monaryo/react-native",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Monaryo abonelik ve hak (entitlement) yönetimi için React Native / Expo SDK'sı. StoreKit 2 (MonaryoSwift) ve Play Billing (com.monaryo) yerel SDK'larını Turbo Module ile kullanır.",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Monaryo",

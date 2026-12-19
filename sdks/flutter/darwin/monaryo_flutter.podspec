@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'monaryo_flutter'
-  s.version          = '1.4.0'
+  s.version          = '1.4.1'
   s.summary          = 'Monaryo Flutter SDK\'sının iOS ve macOS katmanı.'
   s.description      = 'Apple Ads ilişkilendirme jetonunu (AdServices) Dart katmanına verir.'
   s.homepage         = 'https://monaryo.com'

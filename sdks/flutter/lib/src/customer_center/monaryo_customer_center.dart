@@ -6,6 +6,8 @@ import '../errors.dart';
 import '../logging.dart';
 import '../models/customer_info.dart';
 import '../monaryo.dart';
+import '../paywall/paywall_render_model.dart';
+import '../sdk_language.dart';
 import 'customer_center_controller.dart';
 import 'customer_center_flow.dart';
 import 'customer_center_flow_view.dart';
@@ -451,37 +453,51 @@ class _MonaryoCustomerCenterState extends State<MonaryoCustomerCenter> {
       body = _ErrorView(strings: strings, onRetry: _retry);
     }
 
+    // SDK metinlerinin dili uygulamanınkinden farklı olabilir. Metinleri uygulama
+    // verdiyse ya da dil SDK'da yoksa uygulamanın yönü korunur.
+    final String? language = widget.options.strings == null
+        ? matchSdkLanguage(locale.languageCode)
+        : null;
+    final TextDirection direction = language == null
+        ? Directionality.of(context)
+        : PaywallRenderModel.isRtlLanguage(language)
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+
     return Theme(
       data: theme,
-      child: Material(
-        color: theme.colorScheme.surface,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          strings.title,
-                          style: theme.textTheme.titleLarge,
+      child: Directionality(
+        textDirection: direction,
+        child: Material(
+          color: theme.colorScheme.surface,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            strings.title,
+                            style: theme.textTheme.titleLarge,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: strings.close,
-                      onPressed: _dismiss,
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: strings.close,
+                        onPressed: _dismiss,
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(child: body),
-            ],
+                Expanded(child: body),
+              ],
+            ),
           ),
         ),
       ),

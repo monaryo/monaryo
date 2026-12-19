@@ -4,6 +4,7 @@ import com.monaryo.internal.CustomerCenterActionType
 import com.monaryo.internal.CustomerCenterRenderModel
 import com.monaryo.internal.CustomerCenterStrings
 import com.monaryo.internal.Iso8601
+import com.monaryo.internal.SdkLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -177,13 +178,40 @@ class CustomerCenterRenderModelTest {
     }
 
     @Test
-    fun `dil secimi tr ve en, metinler gecersiz kilinabilir`() {
-        assertEquals("tr", CustomerCenterStrings.languageFor(tr))
-        assertEquals("en", CustomerCenterStrings.languageFor(Locale.GERMANY))
+    fun `dil secimi bolge ekini atar, eski kodlari esler, bilinmeyen dili Ingilizceye dusurur`() {
+        assertEquals(30, SdkLanguage.SUPPORTED.size)
+        SdkLanguage.SUPPORTED.forEach { assertEquals(it, CustomerCenterStrings.languageFor(Locale.forLanguageTag(it))) }
+        val expected = mapOf(
+            "tr-TR" to "tr", "de-DE" to "de", "pt-BR" to "pt", "zh-Hans-CN" to "zh", "zh-TW" to "zh",
+            "nb-NO" to "nb", "no" to "nb", "nn-NO" to "nb", "iw" to "he", "he-IL" to "he", "in" to "id", "sw-KE" to "en",
+        )
+        expected.forEach { (tag, language) ->
+            assertEquals(tag, language, CustomerCenterStrings.languageFor(Locale.forLanguageTag(tag)))
+        }
+        assertEquals("he", SdkLanguage.match("iw"))
+        assertEquals("id", SdkLanguage.match("in"))
+    }
+
+    @Test
+    fun `metinler gecersiz kilinabilir, kalanlar secilen dildedir`() {
         val m = model(info(), CustomerCenterOptions(strings = mapOf("title" to "Üyeliğim")), Locale.GERMANY)
         assertEquals("Üyeliğim", m.strings["title"])
-        assertEquals("Restore purchases", m.strings["action.restore"])
-        // İki tablo aynı anahtarları taşır.
-        assertEquals(CustomerCenterStrings.EN.keys, CustomerCenterStrings.TR.keys)
+        assertEquals("Käufe wiederherstellen", m.strings["action.restore"])
+    }
+
+    @Test
+    fun `butun dillerde ayni anahtarlar, dolu metin ve ayni yer tutucular vardir`() {
+        val placeholder = Regex("""\{\w+\}""")
+        fun placeholders(text: String) = placeholder.findAll(text).map { it.value }.sorted().toList()
+        val english = CustomerCenterStrings.EN
+        for (language in SdkLanguage.SUPPORTED) {
+            val table = CustomerCenterStrings.table(language)
+            assertEquals(language, english.keys, table.keys)
+            assertTrue(language, language == "en" || table["action.cancel"] != english["action.cancel"])
+            table.forEach { (key, text) ->
+                assertTrue("$language.$key", text.isNotBlank())
+                assertEquals("$language.$key", placeholders(english.getValue(key)), placeholders(text))
+            }
+        }
     }
 }

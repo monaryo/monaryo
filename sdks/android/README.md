@@ -18,7 +18,7 @@ Google Play Billing Library 8 üzerinde çalışır, satın almaları Monaryo su
 
 ```kotlin
 dependencies {
-    implementation("com.monaryo:monaryo-android:1.4.0")
+    implementation("com.monaryo:monaryo-android:1.4.1")
 }
 ```
 
@@ -364,7 +364,7 @@ fun AccountScreen(onClose: () -> Unit) {
 - Etkin abonelikler ve haklar (durum, yenilenme/bitiş tarihi cihaz yerelinde, mağaza, Sandbox/Test rozeti), etkin abonelik yoksa boş durum, yükleniyor ve hata (tekrar dene) durumları.
 - Eylemler: **Aboneliği yönet** (`https://play.google.com/store/account/subscriptions?sku=<ürün>&package=<paket>`, Play dışı mağazada `managementUrl`), **Satın alımları geri yükle** (sonuç iletisiyle), **Destekle iletişime geç** (`supportEmail` → konu satırında `appUserId` bulunan `mailto:`; yoksa `supportUrl`; ikisi de yoksa gizli). **İade iste** yalnız konsolda iade akışı açıksa görünür.
 - **İptal ve iade akışı** (1.4.0): konsolda (Satın Alma Kurulumu → Müşteri merkezi) açıldığında **Aboneliği iptal et** ve **İade iste** eylemleri isteğe bağlı neden anketini, nedene uygun teklifi ve mağazanın ekranını gösterir. Kullanıcı her adımda doğrudan mağazaya geçebilir; ayar 3 saniyede okunamazsa mağaza beklemeden açılır. İptal Play abonelik sayfasında, iade Google'ın iade sayfasında tamamlanır.
-- Metinler Türkçe ve İngilizcedir (cihaz dili Türkçe → tr, diğer → en); `localeOverride` ve `strings` (anahtar → metin) ile değiştirilebilir. Açık/koyu tema cihazı izler; satırlar ekran okuyucuya tek parça okunur.
+- Metinler 30 dildedir (tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az). Cihaz dili kullanılır, bölge eki atılır (`pt-BR` → `pt`), listede olmayan dil İngilizceye düşer; `localeOverride` ve `strings` (anahtar → metin) ile değiştirilebilir. Arapça ve İbranicede ekran sağdan sola çizilir. Açık/koyu tema cihazı izler; satırlar ekran okuyucuya tek parça okunur.
 
 ### Modal sunum (React Native, Capacitor, Unity köprüleri)
 
@@ -495,7 +495,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.**
 1. Uygulama modülüne isteğe bağlı artifact'i ekleyin:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.0")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
    ```
 2. `AppstoreAuthenticationKey.pem` dosyasını indirin (Amazon Developer Console > My Apps > uygulama > Additional information > **View public key**) ve `app/src/main/assets/` altına koyun. Dosya yoksa Amazon satın almayı başlatmaz; logcat `DATA_AUTH_KEY_LOAD_FAILURE` yazar.
 3. Monaryo konsolunda Amazon SKU'larını ürün olarak ekleyip paketlere bağlayın (abonelikte dönem SKU'su) ve paylaşılan anahtarı girin: `docs/amazon-appstore.md`.

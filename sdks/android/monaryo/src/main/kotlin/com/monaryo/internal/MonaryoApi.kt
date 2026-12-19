@@ -396,7 +396,7 @@ internal class MonaryoApi(
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     companion object {
-        const val SDK_VERSION: String = "1.4.0"
+        const val SDK_VERSION: String = "1.4.1"
         const val SDK_HEADER: String = "kotlin/$SDK_VERSION"
         const val PLATFORM: String = "android"
         const val MAX_ATTEMPTS: Int = 3

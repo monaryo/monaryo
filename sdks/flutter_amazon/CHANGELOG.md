@@ -3,6 +3,12 @@
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uyar.
 
+## [1.4.1] - 2026-12-19
+
+### Changed
+
+- Sürüm `monaryo_flutter` 1.4.1 ile eşitlendi; API değişmedi. README'deki eksik `import` satırı eklendi.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added

@@ -17,7 +17,7 @@ and every transaction is verified on the Monaryo server. The SDK follows the `co
 
 ```yaml
 dependencies:
-  monaryo_flutter: ^1.4.0
+  monaryo_flutter: ^1.4.1
 ```
 
 In the iOS project, `ios/Podfile` must contain `platform :ios, '15.0'`.
@@ -261,7 +261,7 @@ if (offering.paywall?.isRenderable ?? false) {
 - **Theme**: the `theme.dark` palette if the device uses the dark theme, otherwise `theme.light`.
 - **Placeholders**: `{{price}}`, `{{period}}`, `{{pricePerMonth}}`, `{{trialDays}}` and `{{productName}}` are filled in from the store product
   of the selected package. If there is a free trial, the CTA uses the `trialTextKey` text.
-  For period names and error messages the SDK includes tr, en, de, fr, es, it, pt and ar translations (English in other languages).
+  Period names and error messages are available in the SDK in 30 languages (English in unlisted languages).
 - **Packages**: a package that cannot be found in the store is skipped; if no package remains, the paywall is not drawn (`paywall_no_packages`).
 - **Purchasing**: the CTA calls `purchase` and "Restore purchases" calls `restorePurchases`; while an operation is in progress the buttons
   are disabled and progress is shown. Cancellation is silent; for other errors a short message is shown and `onError` is called.
@@ -453,7 +453,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On o
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.0
+     monaryo_flutter_amazon: ^1.4.1
    ```
 2. Add this to `android/gradle.properties`. Without it nothing from Amazon enters the package:
 
@@ -618,7 +618,7 @@ await showMonaryoCustomerCenter(
 
 - **Cancel and refund flow** (1.4.0): when turned on in the console (Purchase Setup → Customer center), **Cancel subscription** and **Request a refund** show an optional reason survey, an offer that fits the reason and the store's screen. The customer can go straight to the store at every step; if the settings cannot be read within 3 seconds the store opens without waiting. `onOpenUrl` is required to open the pages. A Google offer is shown only for the user's own product, and a plan change on Google only when the base plan is given (`product:basePlan`).
 - Active and past subscriptions (status, renewal/expiry date, store, Sandbox/Test badge), and empty, loading and
-  error (try again) states. Texts are in Turkish/English (can be overridden with `CustomerCenterStrings.copyWith`);
+  error (try again) states. Texts are available in 30 languages (English in unlisted ones; can be overridden with `CustomerCenterStrings.copyWith`);
   the light/dark theme follows the device; there are screen reader labels. The drawing logic is in the testable
   `CustomerCenterRenderModel`.
 - Manage subscription: on Apple `managementUrl`, otherwise `https://apps.apple.com/account/subscriptions`; on Google
@@ -749,8 +749,8 @@ App Tracking Transparency permission.
 - On iOS restores, the StoreKit plugin delivers transactions in a separate task, so the SDK waits for 500 ms of silence
   after the last notification (at most 3 s). Transactions that do not arrive in that time are still reported to the server
   through the stream and emitted by `customerInfoStream`.
-- There is no subscription upgrade/downgrade (`ChangeSubscriptionParam`) on Google Play. `purchase(package)` selects the base
-  plan without an offer; use `purchase(package, offer: …)` for a base plan offer.
+- Subscription upgrades/downgrades use `changeSubscription` ([Changing plans](#changing-plans-upgrade-and-downgrade)); on Google Play,
+  `purchase` does not replace an existing subscription. `purchase(package)` selects the base plan without an offer; use `purchase(package, offer: …)` for a base plan offer.
 - Apple promotional offers require iOS 17.4+ / macOS 14.4+: `in_app_purchase_storekit` 0.4.13 does not pass the offer to StoreKit on older
   versions, so the SDK returns `offer_not_supported` (so that the offer is not silently skipped and the full price
   charged). Win-back offers require iOS 18+.

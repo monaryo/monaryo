@@ -81,7 +81,7 @@ void main() {
       final CustomerCenterRenderModel en = CustomerCenterRenderModel.build(
         info: _info(),
         platform: MonaryoPlatform.ios,
-        locale: const Locale('de'),
+        locale: const Locale('sw'),
       );
       expect(en.strings.languageCode, 'en');
       expect(en.activeRows.single.dateLabel, 'Renews on December 1, 2027');
@@ -108,6 +108,87 @@ void main() {
         custom.action(CustomerCenterActionType.manageSubscription)!.label,
         'Planı değiştir',
       );
+    });
+
+    test('dil eşlemesi: bölge eki, eski kodlar ve bilinmeyen dil', () {
+      const Map<String, String> expected = <String, String>{
+        'tr': 'tr',
+        'de-DE': 'de',
+        'pt-BR': 'pt',
+        'zh_Hans_CN': 'zh',
+        'nb-NO': 'nb',
+        'no': 'nb',
+        'nn': 'nb',
+        'iw': 'he',
+        'in': 'id',
+        'sw': 'en',
+        '': 'en',
+      };
+      expected.forEach((String tag, String language) {
+        expect(
+          CustomerCenterStrings.forLanguage(tag).languageCode,
+          language,
+          reason: tag,
+        );
+      });
+    });
+
+    test('30 dilin metinleri dolu, yer tutucuları ve tarihi doğrudur', () {
+      final CustomerCenterStrings en = CustomerCenterStrings.english;
+      expect(PaywallSdkStrings.supportedLanguages, hasLength(30));
+      for (final String lang in PaywallSdkStrings.supportedLanguages) {
+        final CustomerCenterStrings s = CustomerCenterStrings.forLanguage(lang);
+        expect(s.languageCode, lang);
+        for (final String text in <String>[
+          s.renewsOn,
+          s.expiresOn,
+          s.expiredOn,
+        ]) {
+          expect('{date}'.allMatches(text), hasLength(1), reason: lang);
+        }
+        expect(s.supportEmailSubject, contains('{appUserId}'), reason: lang);
+        expect(s.months, hasLength(12), reason: lang);
+        for (final String part in <String>['{day}', '{month}', '{year}']) {
+          expect(s.dateTemplate, contains(part), reason: lang);
+        }
+        for (final String text in <String>[
+          s.title,
+          s.activeHeader,
+          s.pastHeader,
+          s.emptyTitle,
+          s.emptyMessage,
+          s.loading,
+          s.loadFailed,
+          s.retry,
+          s.close,
+          s.restoreSucceeded,
+          s.restoreNothingFound,
+          s.restoreFailed,
+          s.manageFailed,
+          s.webManagementNotice,
+          s.amazonManagementNotice,
+          ...s.months,
+          ...s.flowReasons.values,
+        ]) {
+          expect(text.trim(), isNotEmpty, reason: lang);
+          expect(text, isNot(contains('{')), reason: lang);
+        }
+        expect(s.flowReasons.keys.toSet(), en.flowReasons.keys.toSet());
+        expect(s.flowOffers.keys.toSet(), en.flowOffers.keys.toSet());
+        // İsteğe bağlı alanların varsayılanı İngilizcedir; çevrilmiş olmalı.
+        if (lang != 'en') {
+          expect(s.cancelSubscription, isNot(en.cancelSubscription));
+          expect(s.flowOfferFailed, isNot(en.flowOfferFailed));
+          expect(s.flowAccessGranted, isNot(en.flowAccessGranted));
+        }
+      }
+      String date(String lang) => CustomerCenterRenderModel.build(
+        info: _info(),
+        platform: MonaryoPlatform.ios,
+        locale: Locale(lang),
+      ).activeRows.single.dateLabel!;
+      expect(date('de'), 'Verlängert sich am 1. Dezember 2027');
+      expect(date('ja'), '更新日：2027年12月1日');
     });
 
     test('durum etiketleri, geçmiş abonelikler ve rozetler', () {
@@ -364,6 +445,45 @@ void main() {
       await tester.tap(find.text('Destekle iletişime geç'));
       expect(opened.first.host, 'apps.apple.com');
       expect(opened.last.scheme, 'mailto');
+    });
+
+    testWidgets('yazı yönü metnin dilini izler', (WidgetTester tester) async {
+      server.routes['GET /sdk/v1/subscribers/user_42'] = (_) =>
+          jsonResponse(subscriberResponse());
+      await tester.runAsync(() => configure(FakeStore(events)));
+      Future<TextDirection> direction(CustomerCenterOptions options) async {
+        await tester.pumpWidget(
+          host(MonaryoCustomerCenter(key: UniqueKey(), options: options)),
+        );
+        await tester.runAsync(settle);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        return Directionality.of(tester.element(find.byIcon(Icons.close)));
+      }
+
+      for (final String lang in <String>['ar', 'he']) {
+        expect(
+          await direction(CustomerCenterOptions(localeOverride: Locale(lang))),
+          TextDirection.rtl,
+          reason: lang,
+        );
+      }
+      expect(
+        await direction(
+          const CustomerCenterOptions(localeOverride: Locale('de')),
+        ),
+        TextDirection.ltr,
+      );
+      // Metinleri uygulama verdiyse uygulamanın yönü korunur.
+      expect(
+        await direction(
+          const CustomerCenterOptions(
+            localeOverride: Locale('ar'),
+            strings: CustomerCenterStrings.english,
+          ),
+        ),
+        TextDirection.ltr,
+      );
     });
 
     testWidgets('hata durumu ve yeniden dene', (WidgetTester tester) async {

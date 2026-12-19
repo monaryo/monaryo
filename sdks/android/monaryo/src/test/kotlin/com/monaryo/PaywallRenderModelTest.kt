@@ -6,6 +6,7 @@ import com.monaryo.internal.JsonParser
 import com.monaryo.internal.PaywallRenderModel
 import com.monaryo.internal.PaywallSdkStrings
 import com.monaryo.internal.PeriodUnit
+import com.monaryo.internal.SdkLanguage
 import com.monaryo.internal.ProductMatcher
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -162,6 +163,31 @@ class PaywallRenderModelTest {
         assertEquals("3 Monate", de.period(BillingPeriod(3, PeriodUnit.MONTH)))
         assertEquals("3 أشهر", PaywallSdkStrings.forLanguage("ar").period(BillingPeriod(3, PeriodUnit.MONTH)))
         assertEquals("6 months", PaywallSdkStrings.forLanguage("xx").period(BillingPeriod(6, PeriodUnit.MONTH)))
+    }
+
+    @Test
+    fun `butun dillerde SDK metinleri dolu ve cogullar dile uygundur`() {
+        for (language in SdkLanguage.SUPPORTED) {
+            val strings = PaywallSdkStrings.forLanguage(language)
+            val texts = listOf(strings.purchaseFailed, strings.restoreFailed, strings.processing, strings.playVideo, strings.pauseVideo)
+            assertTrue(language, texts.all { it.isNotBlank() })
+            assertTrue(language, language == "en" || strings.purchaseFailed != PaywallSdkStrings.forLanguage("en").purchaseFailed)
+            for (unit in PeriodUnit.entries) {
+                for (count in listOf(1, 2, 3, 5, 12, 21, 30)) {
+                    val text = strings.period(BillingPeriod(count, unit))
+                    assertTrue("$language $count $unit: $text", text.isNotBlank() && '{' !in text && '%' !in text)
+                }
+            }
+        }
+        fun months(language: String, count: Int) = PaywallSdkStrings.forLanguage(language).period(BillingPeriod(count, PeriodUnit.MONTH))
+        assertEquals(listOf("3 місяці", "6 місяців", "12 місяців", "21 місяць"), listOf(3, 6, 12, 21).map { months("uk", it) })
+        assertEquals(listOf("3 miesiące", "6 miesięcy", "12 miesięcy"), listOf(3, 6, 12).map { months("pl", it) })
+        assertEquals(listOf("3 měsíce", "6 měsíců"), listOf(3, 6).map { months("cs", it) })
+        assertEquals(listOf("3 luni", "24 de luni"), listOf(3, 24).map { months("ro", it) })
+        assertEquals(listOf("חודשיים", "3 חודשים"), listOf(2, 3).map { months("he", it) })
+        assertEquals("1 dzień", PaywallSdkStrings.forLanguage("pl").days(1))
+        assertEquals("1 день", PaywallSdkStrings.forLanguage("uk").days(1))
+        assertEquals(months("nb", 3), months("no", 3))
     }
 
     @Test

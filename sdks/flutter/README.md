@@ -17,7 +17,7 @@ her işlem Monaryo sunucusunda doğrulanır. SDK, `contracts/sdk-v1.md` sözleş
 
 ```yaml
 dependencies:
-  monaryo_flutter: ^1.4.0
+  monaryo_flutter: ^1.4.1
 ```
 
 iOS projesinde `ios/Podfile` içinde `platform :ios, '15.0'` olmalıdır.
@@ -260,7 +260,7 @@ if (offering.paywall?.isRenderable ?? false) {
 - **Tema**: cihaz koyu temadaysa `theme.dark`, değilse `theme.light` paleti.
 - **Yer tutucular**: `{{price}}`, `{{period}}`, `{{pricePerMonth}}`, `{{trialDays}}`, `{{productName}}` seçili
   paketin mağaza ürününden doldurulur. Ücretsiz deneme varsa CTA `trialTextKey` metnini kullanır.
-  Dönem adları ve hata mesajları için SDK'da tr, en, de, fr, es, it, pt, ar çevirileri vardır (diğer dillerde İngilizce).
+  Dönem adları ve hata mesajları SDK'da 30 dilde vardır (listede olmayan dilde İngilizce).
 - **Paketler**: mağazada bulunmayan paket atlanır; hiç paket kalmazsa paywall çizilmez (`paywall_no_packages`).
 - **Satın alma**: CTA `purchase`, "Satın alımları geri yükle" `restorePurchases` çağırır; işlem sürerken düğmeler
   kapalıdır ve ilerleme gösterilir. İptal sessizdir; diğer hatalarda kısa bir mesaj gösterilir ve `onError` çağrılır.
@@ -451,7 +451,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** Öteki platformlarda `Amaz
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.0
+     monaryo_flutter_amazon: ^1.4.1
    ```
 2. `android/gradle.properties` dosyasına ekleyin. Ayar yokken pakete Amazon'dan hiçbir şey girmez:
 
@@ -615,7 +615,7 @@ await showMonaryoCustomerCenter(
 
 - **İptal ve iade akışı** (1.4.0): konsolda (Satın Alma Kurulumu → Müşteri merkezi) açıldığında **Aboneliği iptal et** ve **İade iste** eylemleri isteğe bağlı neden anketini, nedene uygun teklifi ve mağazanın ekranını gösterir. Kullanıcı her adımda doğrudan mağazaya geçebilir; ayar 3 saniyede okunamazsa mağaza beklemeden açılır. Sayfaların açılması için `onOpenUrl` gerekir. Google teklifi yalnız kullanıcının kendi ürününde, Google'da plan değişikliği yalnız temel plan yazılıysa (`ürün:temelPlan`) gösterilir.
 - Etkin ve geçmiş abonelikler (durum, yenilenme/bitiş tarihi, mağaza, Sandbox/Test rozeti), boş durum, yükleniyor ve
-  hata (yeniden dene) durumları. Metinler Türkçe/İngilizce (`CustomerCenterStrings.copyWith` ile geçersiz kılınabilir);
+  hata (yeniden dene) durumları. Metinler 30 dilde (listede olmayan dilde İngilizce; `CustomerCenterStrings.copyWith` ile geçersiz kılınabilir);
   açık/koyu tema cihazı izler; ekran okuyucu etiketleri vardır. Çizim mantığı test edilebilir
   `CustomerCenterRenderModel` içindedir.
 - Aboneliği yönet: Apple'da `managementUrl`, yoksa `https://apps.apple.com/account/subscriptions`; Google'da
@@ -747,8 +747,8 @@ ayrıca App Tracking Transparency izni gerekir.
 - iOS geri yüklemesinde StoreKit eklentisi işlemleri ayrı bir görevde ilettiği için SDK, son bildirimden
   sonra 500 ms sessizlik (en çok 3 sn) bekler. Bu sürede gelmeyen işlemler yine akış üzerinden
   sunucuya bildirilir ve `customerInfoStream` ile yayınlanır.
-- Google Play'de abonelik yükseltme/düşürme (`ChangeSubscriptionParam`) yoktur. `purchase(package)` teklifsiz taban
-  planı seçer; temel plan teklifi için `purchase(package, offer: …)` kullanılır.
+- Abonelik yükseltme/düşürme `changeSubscription` ile yapılır ([Plan değişimi](#plan-değişimi-yükseltme-ve-düşürme)); `purchase`
+  Google Play'de var olan aboneliği değiştirmez. `purchase(package)` teklifsiz taban planı seçer; temel plan teklifi için `purchase(package, offer: …)` kullanılır.
 - Apple promosyon teklifleri iOS 17.4+ / macOS 14.4+ gerektirir: `in_app_purchase_storekit` 0.4.13 teklifi daha eski
   sürümlerde StoreKit'e iletmez, bu yüzden SDK `offer_not_supported` döndürür (teklif sessizce atlanıp tam fiyat
   alınmasın diye). Win-back teklifleri iOS 18+ gerektirir.

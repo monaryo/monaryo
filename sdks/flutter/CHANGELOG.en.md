@@ -4,6 +4,18 @@ Notable changes to this package are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-19
+
+### Added
+
+- Customer Center texts in 30 languages: tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az. Previously only Turkish and English.
+  The region is dropped and languages missing from the SDK fall back to English; text overrides work as before.
+- Paywall period names and error messages in 30 languages; previously 8.
+
+### Fixed
+
+- Customer Center is laid out right to left in Arabic and Hebrew regardless of the app's own direction.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added

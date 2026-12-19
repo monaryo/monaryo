@@ -4,6 +4,18 @@ Notable changes to the `@monaryo/capacitor` package are recorded in this file.
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-19
+
+### Added
+
+- Customer Center texts in 30 languages: tr, en, de, fr, es, pt, it, ar, ru, ja, he, nl, pl, uk, ro, cs, hu, el, bg, sv, da, nb, fi, zh, ko, hi, id, vi, th, az. Previously only Turkish and English.
+  The region is dropped and languages missing from the SDK fall back to English; text overrides work as before.
+- On iOS the error messages of the built-in paywall and Customer Center follow the device language; previously they were only in Turkish.
+
+### Fixed
+
+- Customer Center is laid out right to left in Arabic and Hebrew regardless of the app's own direction.
+
 ## [1.4.0] - 2026-12-17
 
 ### Added

@@ -7,7 +7,7 @@ namespace MonaryoSdk
     /// <summary>SDK sürümü; <c>X-Monaryo-SDK: unity/&lt;sürüm&gt;</c> başlığında gönderilir.</summary>
     public static class MonaryoVersion
     {
-        public const string Value = "1.4.0";
+        public const string Value = "1.4.1";
     }
 
     /// <summary>Taşıyıcıya verilen HTTP isteği.</summary>

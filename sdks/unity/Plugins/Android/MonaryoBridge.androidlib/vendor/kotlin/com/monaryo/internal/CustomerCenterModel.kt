@@ -10,8 +10,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Customer Center metinleri (tr ve en). Cihaz dili (ya da [CustomerCenterOptions.localeOverride]) Türkçeyse
- * Türkçe, değilse İngilizce tablo kullanılır; [CustomerCenterOptions.strings] ile anahtar bazında geçersiz kılınır.
+ * Customer Center metinleri. Cihaz dilinin (ya da [CustomerCenterOptions.localeOverride]) tablosu, SDK'da yoksa
+ * İngilizce kullanılır; [CustomerCenterOptions.strings] ile anahtar bazında geçersiz kılınır. Türkçe ve İngilizce
+ * buradadır, öteki diller [CustomerCenterTranslations] içinde üretilir.
  * `{date}` ve `{appUserId}` yer tutucuları çizimde doldurulur.
  */
 internal class CustomerCenterStrings private constructor(private val values: Map<String, String>) {
@@ -21,12 +22,15 @@ internal class CustomerCenterStrings private constructor(private val values: Map
     fun format(key: String, placeholder: String, value: String): String = get(key).replace("{$placeholder}", value)
 
     companion object {
-        /** Seçilen dil etiketi: `tr` ya da `en`. */
-        fun languageFor(locale: Locale): String = if (locale.language.equals("tr", ignoreCase = true)) "tr" else "en"
+        /** Seçilen dil kodu; SDK'da metni olmayan dilde `en`. */
+        fun languageFor(locale: Locale): String = SdkLanguage.match(locale.language) ?: SdkLanguage.FALLBACK
+
+        /** Dilin SDK metinleri. */
+        fun table(language: String): Map<String, String> =
+            if (language == "tr") TR else CustomerCenterTranslations.table(language) ?: EN
 
         fun create(locale: Locale, overrides: Map<String, String>): CustomerCenterStrings {
-            val base = if (languageFor(locale) == "tr") TR else EN
-            return CustomerCenterStrings(base + overrides)
+            return CustomerCenterStrings(table(languageFor(locale)) + overrides)
         }
 
         val EN: Map<String, String> = mapOf(

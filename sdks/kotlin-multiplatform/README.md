@@ -26,11 +26,15 @@ katman gönderir); bu paket doğrulama, model çevirisi ve tek tip hata kodları
 
 ### 1. Gradle (ortak modül)
 
-SDK, yerel Android SDK'sını aynı depodaki kaynaktan **bileşik derlemeyle** (`includeBuild("../android")`) kullanır;
-kaynak kopyası (ayna) tutulmaz. Tüketici proje de bu klasörü bileşik derleme olarak ekler. `settings.gradle.kts`:
+Paket Maven Central'dedir. `settings.gradle.kts` içinde `google()` ve `mavenCentral()` depoları tanımlı olmalıdır:
 
 ```kotlin
-includeBuild("<monaryo deposu>/sdks/kotlin-multiplatform")
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
 ```
 
 Ortak modülün `build.gradle.kts` dosyası:
@@ -46,21 +50,21 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation("com.monaryo:monaryo-kmp:1.4.0")
+            implementation("com.monaryo:monaryo-kmp:1.4.1")
         }
     }
 }
 ```
 
-Gradle `com.monaryo:monaryo-kmp` koordinatını bileşik derlemedeki projeyle kendiliğinden eşler. Android'de ek ayar
-gerekmez: `INTERNET` izni, Play Billing izni, modal sunum etkinliği ve bağlamı yakalayan `MonaryoKmpInitProvider`
+Yerel Android SDK'sı (`com.monaryo:monaryo-android`) geçişli bağımlılık olarak gelir. Android'de ek ayar gerekmez: `INTERNET` izni, Play Billing izni, modal sunum etkinliği ve bağlamı yakalayan `MonaryoKmpInitProvider`
 kütüphane manifestlerinden birleştirilir.
 
 ### 2. iOS köprü paketi (Xcode)
 
 Kotlin iOS kodu, `ios-bridge/` klasöründeki `MonaryoKMPBridge` Swift paketinin iki C simgesini
 (`monaryo_kmp_set_callbacks`, `monaryo_kmp_invoke`) çağırır. Paket uygulama hedefine eklenmezse uygulama
-"Undefined symbols: _monaryo_kmp_invoke" hatasıyla bağlanamaz.
+"Undefined symbols: _monaryo_kmp_invoke" hatasıyla bağlanamaz. Bu paket Maven'da yoktur; Monaryo deposunun bir kopyasından
+eklenir. Deponun, kullandığınız `monaryo-kmp` sürümüyle aynı sürümde olması gerekir.
 
 1. Xcode'da **File → Add Package Dependencies… → Add Local…** ile `sdks/kotlin-multiplatform/ios-bridge` klasörünü
    seçin.
@@ -459,7 +463,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** iOS'ta `androidStore` yok 
 1. Android uygulama modülüne (ya da `androidMain`) isteğe bağlı artifact'i ekleyin:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.0")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
    ```
 2. `AppstoreAuthenticationKey.pem` dosyasını indirin (Amazon Developer Console > My Apps > uygulama > Additional information > **View public key**) ve `app/src/main/assets/` altına koyun. Dosya yoksa Amazon satın almayı başlatmaz; logcat `DATA_AUTH_KEY_LOAD_FAILURE` yazar.
 3. Monaryo konsolunda Amazon SKU'larını ürün olarak ekleyip paketlere bağlayın (abonelikte dönem SKU'su) ve paylaşılan anahtarı girin: `docs/amazon-appstore.md`.
@@ -524,8 +528,8 @@ bağlı öznitelikler [MonaryoSwift README](https://github.com/monaryo/monaryo/b
 - Yalnız Android ve iOS hedefleri vardır; JVM (masaüstü), JS/Wasm ve macOS hedefi yoktur.
 - iOS'ta ortak modülün framework'ü **statik** olmalı ve `MonaryoKMPBridge` paketi uygulama hedefine eklenmelidir.
   `ios-bridge` paketi MonaryoSwift'e depodaki göreli yolla (`../../swift`) bağlıdır; klasör yerleşimi korunmalıdır.
-- Android artefaktı `com.monaryo:monaryo-android:1.4.0` bağımlılığını bildirir. İki paket de yalnız yerel Maven deposuna
-  (`publishToMavenLocal`) yayımlanabilir, uzak depoda yoktur; doğrulanan kurulum yolu bileşik derlemedir.
+  Kotlin kitaplığı Maven Central'den gelir, köprü paketi ise depo kopyasından eklenir.
+- Android artefaktı `com.monaryo:monaryo-android:1.4.1` bağımlılığını bildirir; iki paket de Maven Central'dedir.
 - Paywall ve Customer Center yalnız modal olarak sunulur; Compose / SwiftUI bileşeni olarak gömmek için yerel SDK'lar
   doğrudan kullanılmalıdır.
 - Android'de satın alma ve sunum için öndeki bir `Activity` gerekir; yoksa `store_error` / `presentation_unavailable`

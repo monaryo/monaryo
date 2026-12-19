@@ -215,7 +215,7 @@ switch (paywall.result) {
 // Abonelik yönetim ekranı: etkin abonelikler, aboneliği yönet, geri yükle, iade iste (Android'de konsolda iade akışı açıksa), destek.
 const center = await Monaryo.presentCustomerCenter({
   supportEmail: 'destek@example.com',   // ÖRNEK adres; ya da supportUrl: 'https://example.com/destek'
-  locale: 'tr',                         // isteğe bağlı; verilmezse cihaz dili (tr → Türkçe, diğer → İngilizce)
+  locale: 'tr',                         // isteğe bağlı; verilmezse cihaz dili (30 dil; listede olmayan dil İngilizce)
 });
 if (center.result === 'restored') console.log(center.customerInfo?.activeEntitlements);
 ```
