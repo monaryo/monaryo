@@ -71,6 +71,8 @@ class FlowDocumentTest {
         val doc = flow.document
         assertEquals("onboarding", flow.id)
         assertEquals(3, flow.version)
+        // Ham belge sunucunun gönderdiğiyle aynıdır; sarmalayıcılar bunu taşır.
+        assertEquals(f.document().toString(), JSONObject(flow.documentJson).toString())
         assertEquals(1, doc.schemaVersion)
         assertEquals("tr", doc.defaultLocale)
         assertTrue(doc.progressBar)

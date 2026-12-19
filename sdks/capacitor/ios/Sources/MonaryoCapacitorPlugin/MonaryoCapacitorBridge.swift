@@ -405,7 +405,35 @@ final class MonaryoCapacitorBridge: @unchecked Sendable {
     }
 
     /// Play'in uygulama içi iletilerinin iOS karşılığı yoktur; çağrı bir şey yapmadan çözülür.
+    /// `deferStoreMessages` ile bekletilen App Store iletilerini gösterir (iOS 16+); bekleyen ileti yoksa bir şey yapmaz.
     func showInAppMessages(promise: BridgePromise) {
+        #if os(iOS) || os(visionOS)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                do {
+                    _ = try Monaryo.showStoreMessages()
+                    promise.resolve(.none)
+                } catch {
+                    promise.reject(Self.failure(from: error))
+                }
+            }
+            return
+        }
+        #endif
+        promise.resolve(.none)
+    }
+
+    /// App Store iletilerini `showInAppMessages` çağrılana kadar bekletir (iOS 16+; öncesinde bir şey yapmaz).
+    func deferStoreMessages(promise: BridgePromise) {
+        #if os(iOS) || os(visionOS)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                Monaryo.deferStoreMessages()
+                promise.resolve(.none)
+            }
+            return
+        }
+        #endif
         promise.resolve(.none)
     }
 
@@ -491,6 +519,13 @@ final class MonaryoCapacitorBridge: @unchecked Sendable {
     /// Akışı indirir ve tam ekran modal gösterir. Akış kapanınca `{ status, answers, lastScreenId }` döner; akış
     /// indirilemez ya da gösterilemezse çağrı reddedilmez, `{ status: "error", error }` döner.
     /// `handlesNotifications` doğruysa bildirim izni JS'teki geri çağrıya bırakılır; değilse akış hemen sürer.
+    /// Yayındaki akışı indirir; `{ id, version, document }` (belge sunucunun gönderdiği haliyle).
+    func getFlow(flowId: String, promise: BridgePromise) {
+        run(promise) { monaryo in
+            .string(try BridgeJSON.flowDocumentString(try await monaryo.getFlow(flowId)))
+        }
+    }
+
     func presentFlow(flowId: String, handlesNotifications: Bool, presenter: @escaping PresenterProvider, promise: BridgePromise) {
         let requests = flowNotifications
         run(promise) { monaryo in

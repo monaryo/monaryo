@@ -12,7 +12,7 @@ The backend (`services/api`, domain `purchases`) and all SDKs follow this docume
   - A **secret key** starts with `msk_`. It is used on servers only; the mobile/web SDKs refuse to be initialized with an `msk_` key.
   - The key determines the application and the environment (`sandbox` / `production`); the client does not send the environment separately.
 - SDKs send these headers with every request:
-  - `X-Monaryo-SDK: <language>/<version>`. Examples: `swift/1.4.1`, `kotlin/1.4.1`, `flutter/1.4.1`, `js/1.4.1`, `unity/1.4.1`.
+  - `X-Monaryo-SDK: <language>/<version>`. Examples: `swift/1.4.2`, `kotlin/1.4.2`, `flutter/1.4.2`, `js/1.4.2`, `unity/1.4.2`.
     React Native, Capacitor and Kotlin Multiplatform send the header of the Swift/Kotlin SDK in their native layer.
   - `X-Monaryo-Platform: ios | android | web | macos | windows | linux | server`. A desktop client reports its own operating
     system. The server treats an unknown value as empty without returning an error.
@@ -371,6 +371,21 @@ Tells which entitlement a purchase unlocks on the device when it is made while t
 - On Google, `productId` is the product ID without the base plan.
 - The response is signed as described in 3.7. The SDK stores the map only from a response with a verified signature; if a newer verified
   response does not contain the field, the map is deleted.
+
+#### 3.4.5 Consumable products (`consumableProducts`)
+
+Lists the app's non-archived Google Play consumable products. It is a backward-compatible extra field; older SDKs ignore it.
+
+```json
+"consumableProducts": { "google": ["coins_100", "coins_500"] }
+```
+
+- On Google Play a one-time product that has not been consumed cannot be bought again (`ITEM_ALREADY_OWNED`). Android SDKs consume
+  a product on this list after the purchase is reported to Monaryo. The list is merged with the app's own `consumableProductIds`.
+- On the App Store, StoreKit finishes consumables; on Amazon the type is read from the receipt. That is why only `google` is sent.
+  If there is no such product, the field is omitted.
+- The SDK stores the list from a response whose signature is verified or whose verification is turned off; the list in a response
+  that failed verification is not used. If a newer response has no field, the list is deleted.
 
 ### 3.5 `POST /sdk/v1/subscribers/{appUserId}/attributes`
 
@@ -1552,7 +1567,7 @@ Offers and verification surface (3.7–3.9):
   manage subscription (Apple `showManageSubscriptions`, the Google Play subscriptions page, otherwise `managementUrl`), restore
   purchases, request a refund (always for Apple purchases on the native iOS screen, StoreKit `beginRefundRequest`; on Android, Flutter and the web
   only when the refund flow is turned on in the console), contact support (the configured email → `mailto`, with `appUserId` in the subject line; or a URL).
-  The built-in texts in the SDK are in `tr` and `en`; they can be overridden with `strings`.
+  The built-in texts in the SDK are in 30 languages (1.4.1; previously `tr` and `en`); a language the SDK lacks falls back to English, and texts can be overridden with `strings`.
 
 - Cancel and refund flow (1.4.0, 3.14): "Cancel subscription" and "Request a refund" appear when that flow is turned on in the
   console; "Manage subscription" does not change. The settings are read in the background when the screen opens; if they cannot be read within 3
@@ -1568,7 +1583,10 @@ Offers and verification surface (3.7–3.9):
 - Store messages (1.4.0): Play in-app messages (for example a failed payment) are shown with `showInAppMessages()` on Android, React
   Native, Capacitor, Unity and Kotlin Multiplatform; Flutter does not have it because `in_app_purchase_android` does not offer this API.
   On iOS, StoreKit itself shows billing issue, price increase consent and win-back messages when the app comes to the foreground. In Swift
-  `Monaryo.deferStoreMessages()` holds them back and `Monaryo.showStoreMessages(_:)` shows them at a suitable moment (iOS 16+).
+  `Monaryo.deferStoreMessages()` holds them back and `Monaryo.showStoreMessages(_:)` shows them at a suitable moment (iOS 16+). Since 1.4.2
+  every iOS SDK can hold them back: Flutter `Monaryo.deferStoreMessages()` / `Monaryo.showStoreMessages()`; in React Native, Capacitor,
+  Unity and Kotlin Multiplatform `deferStoreMessages()` holds them back and on iOS `showInAppMessages()` shows the pending ones.
+  On Android and the web `deferStoreMessages()` does nothing.
 
 - Amazon Appstore (Android-based SDKs only): the default store is Google Play; Amazon is chosen explicitly in `configure`, and the Amazon Appstore SDK
   is an optional addition to the app (`com.monaryo:monaryo-android-amazon`, `monaryo_flutter_amazon` or `monaryoAmazon=true`). Offerings, purchases,
@@ -1579,14 +1597,14 @@ Offers and verification surface (3.7–3.9):
 
 | SDK | Version | Package | Minimum platform | Contract features |
 |---|---|---|---|---|
-| Swift | 1.4.1 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin (Android) | 1.4.1 | `com.monaryo:monaryo-android`; optional `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Flutter | 1.4.1 | `monaryo_flutter`; optional `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: Android only; web payments: web and desktop), 7.1–7.2 (refunds on Apple's web page; Apple promotional offers on iOS 17.4+), 7.4, 7.5–7.6 |
-| TypeScript (web + Node) | 1.4.1 | `@monaryo/sdk` | Node ≥18 (signature verification ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| React Native | 1.4.1 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); mirror of Swift 1.4.1 + Kotlin 1.4.1 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Capacitor | 1.4.1 | `@monaryo/capacitor` | Capacitor 9+; mirror of Swift 1.4.1 + Kotlin 1.4.1 + `@monaryo/sdk` 1.4.1 (web) | 3.1–3.14 (Amazon: Android only; web payments: web only), 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin Multiplatform | 1.4.1 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; on top of the native Swift 1.4.1 + Kotlin 1.4.1 SDKs | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Unity | 1.4.1 | `com.monaryo.unity` | Unity 6000.3; mirror of Swift 1.4.1 + Kotlin 1.4.1; Editor/desktop/WebGL C# | 3.1–3.14 (Amazon: Android only; web payments: WebGL, desktop, Editor), 7.1–7.2 (no prebuilt screens in the Editor), 7.4, 7.5–7.6 |
+| Swift | 1.4.2 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin (Android) | 1.4.2 | `com.monaryo:monaryo-android`; optional `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Flutter | 1.4.2 | `monaryo_flutter`; optional `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: Android only; web payments: web and desktop), 7.1–7.2 (refunds on Apple's web page; Apple promotional offers on iOS 17.4+), 7.4, 7.5–7.6 |
+| TypeScript (web + Node) | 1.4.2 | `@monaryo/sdk` | Node ≥18 (signature verification ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| React Native | 1.4.2 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); mirror of Swift 1.4.2 + Kotlin 1.4.2 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Capacitor | 1.4.2 | `@monaryo/capacitor` | Capacitor 9+; mirror of Swift 1.4.2 + Kotlin 1.4.2 + `@monaryo/sdk` 1.4.2 (web) | 3.1–3.14 (Amazon: Android only; web payments: web only), 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin Multiplatform | 1.4.2 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; on top of the native Swift 1.4.2 + Kotlin 1.4.2 SDKs | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Unity | 1.4.2 | `com.monaryo.unity` | Unity 6000.3; mirror of Swift 1.4.2 + Kotlin 1.4.2; Editor/desktop/WebGL C# | 3.1–3.14 (Amazon: Android only; web payments: WebGL, desktop, Editor), 7.1–7.2 (no prebuilt screens in the Editor), 7.4, 7.5–7.6 |
 
 1.0.0 SDKs continue to work with the 1.1 server: they ignore the signature headers and the new endpoints.
 1.1.0 SDKs work with a 1.2 server, and 1.2.0 SDKs work with a server that does not know placements: the new fields are optional.
@@ -1594,8 +1612,8 @@ Offers and verification surface (3.7–3.9):
 SDKs before 1.4.0 receive the new paywall components in adapted form (3.4.1).
 1.3.0 SDKs work unchanged with the 1.4 server; purchase attempt events (3.6.1), the Customer Center flow (3.14),
 failure reasons (7.5) and account identifiers (7.6) are added in 1.4.0. SDKs older than 1.4.0 send no attempt events, so they do not appear in the payment health report.
-Provisional access (3.4.4, 7.7), the Apple Ads source (3.15) and attaching web purchases (3.16) arrive with the first SDK version after 1.4.0. 1.3.0 and 1.4.0 SDKs work unchanged
-with the same server: they ignore the new field.
+Provisional access (3.4.4, 7.7), the Apple Ads source (3.15) and attaching web purchases (3.16) arrive with 1.4.0; 1.3.0 SDKs work unchanged
+with the same server: they ignore the new field. 1.4.1 only extends the built-in screen and error texts to 30 languages; the API and the contract are unchanged. 1.4.2 adds `getFlow` and iOS store message deferral (`deferStoreMessages`) to the wrappers; Swift and Kotlin also expose the raw flow document. The contract is unchanged.
 
 Additionally, the server SDK (TypeScript, Node):
 - `MonaryoServer(secretKey).getSubscriber(appUserId)`.
@@ -1607,7 +1625,9 @@ Additionally, the server SDK (TypeScript, Node):
 ### 7.4 Onboarding flows (1.3.0)
 
 - `getFlow(flowId)`: calls 3.13.1. It is not cached; it fails when there is no network or the flow is not published (`flow_not_found`). The app
-  then continues with its own first screen.
+  then continues with its own first screen. In the wrappers (1.4.2) the result is `{ id, version, document }` and the document is passed on as the
+  server sent it (in Unity as the `DocumentJson` text); errors are thrown. The native SDKs also expose the raw document: Swift
+  `MonaryoFlow.rawDocument`, Kotlin `MonaryoFlow.documentJson`.
 - `presentFlow(flowId, options)`: downloads the flow, opens it full screen and returns one result when it closes.
   - Result: `status` (`completed` | `dismissed`), `answers` (question ID → option IDs), `lastScreenId`. A download or rendering error is an
     exception in the native SDKs and `status: error` with an error code in the wrappers (React Native, Capacitor, Unity, Kotlin Multiplatform).

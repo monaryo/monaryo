@@ -186,6 +186,7 @@ class Monaryo {
   static const String _keyPlacementOfferingsPrefix =
       'monaryo.placementOfferings.';
   static const String _keyPlacementsPrefix = 'monaryo.placements.';
+  static const String _keyConsumables = 'monaryo.consumableProducts';
 
   /// Kullanıcı başına önbelleği tutulan en çok yerleşim; aşılırsa en uzun
   /// süredir yenilenmeyen silinir.
@@ -196,6 +197,9 @@ class Monaryo {
   static const Uuid _uuid = Uuid();
   static const MethodChannel _appleAdsChannel = MethodChannel(
     'com.monaryo.flutter/apple_ads',
+  );
+  static const MethodChannel _storeMessagesChannel = MethodChannel(
+    'com.monaryo.flutter/store_messages',
   );
 
   static Monaryo? _instance;
@@ -222,6 +226,42 @@ class Monaryo {
   /// `configure` çağrısından önce de sonra da değiştirilebilir.
   static MonaryoLogLevel get logLevel => MonaryoLog.level;
   static set logLevel(MonaryoLogLevel value) => MonaryoLog.level = value;
+
+  /// iOS (16+): App Store iletilerini (ödeme sorunu, fiyat artışı onayı,
+  /// win-back) kendiliğinden göstermek yerine [showStoreMessages] çağrılana
+  /// kadar bekletir.
+  ///
+  /// Çağrılmazsa bir şey gerekmez: StoreKit iletileri uygulama öne gelince
+  /// kendisi gösterir. İletinin uygunsuz bir anda (ör. oyun ya da ilk kurulum
+  /// sırasında) açılmasını önlemek için uygulama açılırken bir kez çağırın;
+  /// [configure] beklenmez. iOS dışında bir şey yapmaz.
+  static Future<void> deferStoreMessages() async {
+    if (!_storeMessagesAvailable) return;
+    await _storeMessagesChannel.invokeMethod<void>('defer');
+  }
+
+  /// [deferStoreMessages] ile bekletilen App Store iletilerini gösterir ve
+  /// gösterilen ileti sayısını döndürür. iOS dışında ve iOS 16 öncesinde 0
+  /// döner.
+  ///
+  /// Ön planda etkin pencere yoksa `presentation_unavailable`, StoreKit
+  /// iletiyi açamazsa `store_error` fırlatır.
+  static Future<int> showStoreMessages() async {
+    if (!_storeMessagesAvailable) return 0;
+    try {
+      return await _storeMessagesChannel.invokeMethod<int>('show') ?? 0;
+    } on PlatformException catch (e) {
+      throw MonaryoException(
+        code: e.code == MonaryoErrorCode.presentationUnavailable
+            ? MonaryoErrorCode.presentationUnavailable
+            : MonaryoErrorCode.storeError,
+        message: e.message ?? 'App Store iletisi gösterilemedi.',
+      );
+    }
+  }
+
+  static bool get _storeMessagesAvailable =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   /// SDK'yı yapılandırır ve [instance] olarak kaydeder.
   ///
@@ -841,6 +881,10 @@ class Monaryo {
       // Eşleme uygulamaya aittir; yalnız imzası doğrulanan yanıttan alınır.
       if (response.verification == VerificationResult.verified) {
         await _provisional.saveMap(json['productEntitlements']);
+      }
+      // Tüketilebilir liste doğrulaması başarısız yanıttan alınmaz; doğrulama kapalıysa bağlantıya güvenilir.
+      if (response.verification != VerificationResult.failed) {
+        await _saveServerConsumables(json['consumableProducts']);
       }
       _syncProvisionalInBackground();
     } on MonaryoException catch (e) {
@@ -2727,10 +2771,35 @@ class Monaryo {
       tx.status == StoreTransactionStatus.purchased ||
       tx.status == StoreTransactionStatus.restored;
 
-  bool _isConsumable(String storeProductId, [String? platformProductId]) =>
-      _consumableProductIds.contains(storeProductId) ||
-      (platformProductId != null &&
-          _consumableProductIds.contains(platformProductId));
+  bool _isConsumable(String storeProductId, [String? platformProductId]) {
+    final Set<String> server = _serverConsumables();
+    bool known(String id) =>
+        _consumableProductIds.contains(id) || server.contains(id);
+    return known(storeProductId) ||
+        (platformProductId != null && known(platformProductId));
+  }
+
+  /// Sunucunun bildirdiği Google Play tüketilebilir ürünleri (sözleşme 3.4.5); açılışta yarım kalan satın alma da
+  /// teklifler alınmadan tüketilsin diye cihazda saklanır.
+  Set<String>? _serverConsumableCache;
+
+  Set<String> _serverConsumables() => _serverConsumableCache ??=
+      (_prefs.getStringList(_keyConsumables) ?? const <String>[]).toSet();
+
+  Future<void> _saveServerConsumables(Object? value) async {
+    final Object? google = value is Map ? value['google'] : null;
+    final List<String> ids = <String>[
+      if (google is List)
+        for (final Object? id in google)
+          if (id is String && id.trim().isNotEmpty) id,
+    ];
+    _serverConsumableCache = ids.toSet();
+    if (ids.isEmpty) {
+      await _prefs.remove(_keyConsumables);
+    } else {
+      await _prefs.setStringList(_keyConsumables, ids);
+    }
+  }
 
   Future<void> _syncUnfinishedTransactions() async {
     if (_syncingUnfinished || _disposed) return;

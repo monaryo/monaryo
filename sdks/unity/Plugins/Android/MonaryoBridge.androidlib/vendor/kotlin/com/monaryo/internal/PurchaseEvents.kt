@@ -219,8 +219,54 @@ internal class PendingPurchaseStore(
         /** Amazon bekleyen satın almada makbuz vermez; eşleştirme SKU ile yapılır. */
         fun amazonKey(sku: String): String = "amazon:$sku"
 
-        private fun sha256(value: String): String =
+        internal fun sha256(value: String): String =
             MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+}
+
+/**
+ * Sunucunun kesin olarak reddettiği (4xx, geçici olmayan) Play jetonları. Play onaylanmamış satın almayı her taramada yeniden
+ * verdiği için ret uygulama yeniden açıldığında da hatırlanır; jetonun kendisi değil özeti saklanır. Kayıt [MAX_AGE_MILLIS]
+ * sonra düşer: o sürede Play onaylanmayan satın almayı zaten iade eder.
+ */
+internal class RejectedPurchaseStore(
+    private val store: KeyValueStore,
+    private val clock: () -> Long,
+    private val logger: Logger,
+) {
+    private val lock = Any()
+
+    fun add(purchaseToken: String) = synchronized(lock) {
+        val hash = PendingPurchaseStore.sha256(purchaseToken)
+        val entries = load().filterKeys { it != hash } + (hash to clock())
+        save(entries.entries.sortedBy { it.value }.takeLast(MAX_SIZE).associate { it.key to it.value })
+    }
+
+    fun contains(purchaseToken: String): Boolean = synchronized(lock) {
+        PendingPurchaseStore.sha256(purchaseToken) in load()
+    }
+
+    private fun load(): Map<String, Long> {
+        val raw = store.getString(KEY) ?: return emptyMap()
+        val now = clock()
+        return try {
+            val json = JSONObject(raw)
+            json.keys().asSequence().associateWith { json.optLong(it) }.filterValues { now - it < MAX_AGE_MILLIS }
+        } catch (e: JSONException) {
+            logger.warn("Bozuk reddedilen satın alma listesi silindi.", e)
+            store.remove(KEY)
+            emptyMap()
+        }
+    }
+
+    private fun save(entries: Map<String, Long>) {
+        if (entries.isEmpty()) store.remove(KEY) else store.putString(KEY, JSONObject(entries).toString())
+    }
+
+    companion object {
+        const val MAX_SIZE: Int = 100
+        const val MAX_AGE_MILLIS: Long = 7L * 24 * 60 * 60 * 1000
+        private const val KEY = "monaryo.purchases.rejected"
     }
 }
 

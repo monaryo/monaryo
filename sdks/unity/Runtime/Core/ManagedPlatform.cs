@@ -560,8 +560,14 @@ namespace MonaryoSdk
             return RestorePurchasesAsync();
         }
 
-        /// <summary>Play uygulama içi iletileri yalnız Android cihazda vardır.</summary>
+        /// <summary>Mağaza iletileri yalnız iOS ve Android cihazda vardır.</summary>
         public Task ShowInAppMessagesAsync()
+        {
+            return Task.CompletedTask;
+        }
+
+        /// <summary>App Store iletileri yalnız iOS cihazda vardır.</summary>
+        public Task DeferStoreMessagesAsync()
         {
             return Task.CompletedTask;
         }
@@ -740,6 +746,16 @@ namespace MonaryoSdk
             return Task.FromResult(PresentationUnavailableResult(
                 "Monaryo: Unity Editor, masaüstü ve WebGL'de yerel Customer Center yok. Abonelik bilgisini " +
                 "GetCustomerInfoAsync ile okuyup Unity arayüzüyle gösterin ya da iOS/Android cihazda deneyin."));
+        }
+
+        /// <summary>Akışı API'den indirir; önbelleğe alınmaz. Belge sunucunun gönderdiği haliyle taşınır.</summary>
+        public async Task<string> GetFlowAsync(string flowId)
+        {
+            var body = AsObject(await SendAsync("GET", $"/sdk/v1/flows/{Escape(flowId)}", null, null));
+            object flow;
+            if (body == null || !body.TryGetValue("flow", out flow) || !(flow is IDictionary<string, object>))
+                throw new MonaryoException(MonaryoErrorCode.UnexpectedResponse, "Monaryo: akış yanıtında 'flow' nesnesi yok.");
+            return Json.Serialize(flow);
         }
 
         public Task<string> PresentFlowAsync(string flowId, Func<Task<bool>> onRequestNotifications)

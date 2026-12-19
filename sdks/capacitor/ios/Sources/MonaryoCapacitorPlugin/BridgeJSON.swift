@@ -138,6 +138,16 @@ enum BridgeJSON {
     }
 
     /// Kapanan akışın sonucu: `{ status, answers, lastScreenId }`.
+    /// İndirilen akış: `{ id, version, document }`.
+    static func flowDocumentString(_ flow: MonaryoFlow) throws -> String {
+        struct Payload: Encodable {
+            let id: String
+            let version: Int
+            let document: JSONValue
+        }
+        return try contractString(Payload(id: flow.id, version: flow.version, document: flow.rawDocument))
+    }
+
     static func flowJSON(_ result: FlowResult) throws -> String {
         try string(from: ["status": result.status.rawValue, "answers": result.answers, "lastScreenId": result.lastScreenID])
     }

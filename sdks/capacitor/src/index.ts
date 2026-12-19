@@ -58,6 +58,7 @@ export type {
   Package,
   PackageType,
   FlowResult,
+  MonaryoFlow,
   FlowStatus,
   PaywallResult,
   PaywallVariables,

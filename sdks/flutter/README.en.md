@@ -17,7 +17,7 @@ and every transaction is verified on the Monaryo server. The SDK follows the `co
 
 ```yaml
 dependencies:
-  monaryo_flutter: ^1.4.1
+  monaryo_flutter: ^1.4.2
 ```
 
 In the iOS project, `ios/Podfile` must contain `platform :ios, '15.0'`.
@@ -453,7 +453,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On o
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.1
+     monaryo_flutter_amazon: ^1.4.2
    ```
 2. Add this to `android/gradle.properties`. Without it nothing from Amazon enters the package:
 
@@ -632,7 +632,7 @@ await showMonaryoCustomerCenter(
 | Topic | Behavior |
 |---|---|
 | Key | `mpk_` is required; `msk_` is rejected with a `secret_key_not_allowed` error. |
-| Headers | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.4.0`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `Idempotency-Key` on `POST` requests. |
+| Headers | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.4.2`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `Idempotency-Key` on `POST` requests. |
 | Retries | At most 3 attempts with exponential backoff on `429`, `502`, `503`, `504` and network errors; other `4xx` responses are not retried. The timeout is 15 s. |
 | Anonymous identity | `$anon:<uuid-v4>` is stored persistently in `shared_preferences`. |
 | Cache | `CustomerInfo` is stored on the device per user and is valid for 5 min. On a network error and on `429`/`5xx`, the expired cache is returned. |
@@ -756,7 +756,9 @@ App Tracking Transparency permission.
   charged). Win-back offers require iOS 18+.
 - StoreKit's in-app refund screen (`beginRefundRequest`) is not available: `in_app_purchase_storekit` does not expose this API. When the refund
   flow is turned on in the console, refunds are requested on Apple's web page.
-- Play in-app messages (`showInAppMessages`) are not available: `in_app_purchase_android` does not expose this API. On iOS StoreKit shows its messages itself.
+- Play in-app messages (`showInAppMessages`) are not available: `in_app_purchase_android` does not expose this API. On iOS StoreKit shows its messages itself;
+  since 1.4.2 `Monaryo.deferStoreMessages()` holds them back and `Monaryo.showStoreMessages()` shows them at a suitable moment (iOS 16+,
+  no need to wait for `configure`; does nothing outside iOS).
   The in-app App Store subscription management sheet (`showManageSubscriptions`) comes with version 0.4.14 of the plugin and
   requires Flutter 3.41; because the SDK keeps Flutter 3.38 support, this version opens the App Store subscriptions page link.
 - Paywall trial length: on iOS only the existence of an introductory offer is checked; the user's eligibility (whether they have used

@@ -351,6 +351,13 @@ export class MonaryoWeb extends WebPlugin implements MonaryoNativePlugin {
     }
   }
 
+  /** Akışı `@monaryo/sdk` `getFlow` ile indirir; belge JS SDK'sının çözdüğü biçimdedir (`renderFlow` ile çizilebilir). */
+  async getFlow(options: { flowId: string }): Promise<NativeValue<string>> {
+    const client = this.requireClient();
+    const flow = await this.call(() => client.getFlow(options.flowId));
+    return { value: JSON.stringify({ id: flow.id, version: flow.version, document: flow.document }) };
+  }
+
   /** Web'de bildirim geri çağrısı doğrudan `presentFlow` seçeneğiyle verilir; köprü yanıtı kullanılmaz. */
   async resolveFlowNotifications(): Promise<void> {
     return undefined;
@@ -365,8 +372,13 @@ export class MonaryoWeb extends WebPlugin implements MonaryoNativePlugin {
     applyWebLogLevel(MonaryoWebClient, options.level);
   }
 
-  /** Play'in uygulama içi iletilerinin web'de karşılığı yoktur; iOS'taki gibi bir şey yapmadan çözülür. */
+  /** Mağaza iletilerinin web'de karşılığı yoktur; bir şey yapmadan çözülür. */
   async showInAppMessages(): Promise<void> {
+    return undefined;
+  }
+
+  /** App Store iletilerinin web'de karşılığı yoktur; bir şey yapmadan çözülür. */
+  async deferStoreMessages(): Promise<void> {
     return undefined;
   }
 

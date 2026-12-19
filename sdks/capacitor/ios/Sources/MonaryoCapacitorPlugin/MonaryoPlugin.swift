@@ -40,9 +40,11 @@ public class MonaryoPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "presentPaywall", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "presentCustomerCenter", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "presentFlow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getFlow", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "resolveFlowNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setLogLevel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showInAppMessages", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deferStoreMessages", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "resolvePurchaseIntent", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchaseIntent", returnType: CAPPluginReturnPromise),
     ]
@@ -182,6 +184,14 @@ public class MonaryoPlugin: CAPPlugin, CAPBridgedPlugin {
         )
     }
 
+    @objc func getFlow(_ call: CAPPluginCall) {
+        guard let flowId = call.getString("flowId") else {
+            call.reject("flowId zorunludur.", "validation_failed", nil, ["code": "validation_failed"])
+            return
+        }
+        bridgeCore.getFlow(flowId: flowId, promise: CallPromise(call))
+    }
+
     @objc func resolveFlowNotifications(_ call: CAPPluginCall) {
         guard let requestId = call.getString("requestId") else {
             call.reject("requestId zorunludur.", "validation_failed", nil, ["code": "validation_failed"])
@@ -218,6 +228,10 @@ public class MonaryoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func showInAppMessages(_ call: CAPPluginCall) {
         bridgeCore.showInAppMessages(promise: CallPromise(call))
+    }
+
+    @objc func deferStoreMessages(_ call: CAPPluginCall) {
+        bridgeCore.deferStoreMessages(promise: CallPromise(call))
     }
 
     @objc func resolvePurchaseIntent(_ call: CAPPluginCall) {

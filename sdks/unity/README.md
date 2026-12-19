@@ -24,13 +24,13 @@ satın alma, hak açılması ve dinleyiciler Editor'den çıkmadan gerçek sunuc
 Package Manager > **Add package from git URL…**:
 
 ```
-https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.1
+https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2
 ```
 
 ya da `Packages/manifest.json`:
 
 ```json
-{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.1" } }
+{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2" } }
 ```
 
 Ardından Player Settings'te **iOS > Target minimum iOS Version ≥ 15.0** ve **Android > Minimum API Level ≥ 24**
@@ -116,7 +116,8 @@ public sealed class Store : MonoBehaviour
 | `ResumeCheckoutAsync()` → `ResumeCheckoutResult` | Web ödemesinden dönüşün sonucu; ödemeden dönülmediyse `null` |
 | `RestorePurchasesAsync()` / `SyncPurchasesAsync()` | Cihazdaki geçerli işlemleri Monaryo'ya gönderir |
 | `RestorePurchasesAsync(syncWithAppStore)` (1.4.0) | Geri yükleme; `true` ise iOS'ta önce `AppStore.sync()` (parola sorabilir) |
-| `ShowInAppMessages()` (1.4.0) | Android: Play'in uygulama içi iletileri (ör. reddedilen ödeme); başka yerde bir şey yapmaz, hata fırlatmaz |
+| `ShowInAppMessages()` (1.4.0) | Android: Play'in uygulama içi iletileri (ör. reddedilen ödeme); iOS (1.4.2): bekletilen App Store iletileri; hata fırlatmaz |
+| `DeferStoreMessages()` (1.4.2) | iOS 16+: App Store iletilerini `ShowInAppMessages()` çağrılana kadar bekletir; başka yerde bir şey yapmaz |
 | `MonaryoConfiguration.OnPurchaseIntent`, `PurchaseIntentAsync(StorePurchaseIntent)` (1.4.0) | iOS: App Store'dan başlatılan satın almayı erteleyip uygun anda tamamlama |
 | `Monaryo.LogLevel` (1.4.0) | SDK günlük düzeyi: `None`, `Error`, `Warn` (varsayılan), `Info`, `Debug` |
 | `AppAccountToken(appUserId)`, `ObfuscatedAccountId(appUserId)` (1.4.0) | Gözlemci kipi için mağaza hesap kimlikleri (saf işlevler) |
@@ -131,6 +132,7 @@ public sealed class Store : MonoBehaviour
 | `PresentOfferCodeRedemptionAsync(StoreOffer = null)` | Teklif kodu: iOS'ta App Store kod ekranı; Android ve Editor'de teklifin kullanım adresi açılır |
 | `PresentPaywallAsync(offeringId = null)` → `PaywallResult` | Konsolda tasarlanan paywall'u yerel modal olarak gösterir; `Purchased` / `Restored` / `Cancelled` / `Error` |
 | `SetPaywallVariablesAsync(dict)` | Paywall metinlerindeki `{{custom.ad}}` değerleri (1.4.0) |
+| `GetFlowAsync(flowId)` → `MonaryoFlow` (1.4.2) | Yayındaki akışı `Id`, `Version`, `DocumentJson` (sunucunun gönderdiği belge) olarak indirir; Editor/masaüstü/WebGL'de de çalışır |
 | `PresentFlowAsync(flowId, FlowOptions = null)` → `FlowResult` | Karşılama akışını tam ekran gösterir; `Completed` / `Dismissed` / `Error` |
 | `PresentCustomerCenterAsync(CustomerCenterOptions = null)` → `CustomerCenterResult` | Hazır abonelik yönetim ekranı; `Dismissed` / `Restored` / `Error` |
 | `event PaywallClosed`, `event CustomerCenterClosed` | Ekran kapandığında ana iş parçacığında sonuç bildirimi |
@@ -318,6 +320,14 @@ SDK'nın tanımadığı bileşen türleri atlanır; `showPaywall` eylemi yerleş
 İndirme ve gösterim hataları fırlatılmaz, `Error` sonucu olur; sonuç `Monaryo.FlowClosed` olayıyla da bildirilir. Geçersiz kimlik
 `validation_failed` fırlatır. **Unity Editor, masaüstü ve WebGL'de yerel arayüz yoktur**: çağrı `presentation_unavailable` hatası
 taşıyan `Error` sonucu döndürür. Bağlantılar sistem tarayıcısında açılır.
+
+Akışı kendi Unity arayüzünüzle çizmek ya da göstermeden önce yayında olduğunu denetlemek için yalnız belgeyi indirin (1.4.2):
+
+```csharp
+MonaryoFlow flow = await Monaryo.GetFlowAsync("onboarding"); // flow.DocumentJson: sunucunun gönderdiği belge
+```
+
+`GetFlowAsync` önbelleğe almaz; akış yayında değilse `flow_not_found`, ağ yoksa `network_error` ile `MonaryoException` fırlatır.
 
 ## Amazon Appstore
 
@@ -595,8 +605,13 @@ private void OnApplicationPause(bool paused)
 Aboneliğin ödemesi reddedildiğinde Play, kullanıcının ödeme yöntemini oyundan çıkmadan düzeltebileceği bir şerit gösterir;
 gösterilecek ileti yoksa hiçbir şey olmaz. Kullanıcı ödemeyi düzeltirse abonelik yeniden eşitlenir ve `CustomerInfoUpdated`
 tetiklenir. Çağrı etkin Activity'yi kendisi bulur ve **hiçbir zaman hata fırlatmaz** (sorunlar günlüğe yazılır). Yalnız
-Android'de Google Play ile iş yapar; iOS, Editor, masaüstü, WebGL, Test Store ve Amazon kipinde ve `Configure` öncesinde
+Android'de Google Play ile iş yapar; Editor, masaüstü, WebGL, Test Store ve Amazon kipinde ve `Configure` öncesinde
 hiçbir şey yapmaz. Açılışta `Configure` sonrasında da bir kez çağırabilirsiniz.
+
+**App Store iletileri (iOS 16+, 1.4.2).** StoreKit ödeme sorunu, fiyat artışı onayı ve win-back iletilerini uygulama öne gelince
+kendisi gösterir. İletinin oyun sırasında açılmasını önlemek için `Configure` sonrasında bir kez `Monaryo.DeferStoreMessages()`
+çağırın; iletiler bekletilir ve iOS'ta `Monaryo.ShowInAppMessages()` bekleyenleri gösterir (yukarıdaki `OnApplicationPause` örneği
+iki platformda da çalışır).
 
 ### App Store'dan başlatılan satın alma (purchase intent)
 

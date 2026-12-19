@@ -18,7 +18,7 @@ Değişiklik geçmişi: [CHANGELOG.md](./CHANGELOG.md).
 | iOS | 16.0+ (Capacitor 9 alt sınırı; StoreKit 2). Swift Package Manager ve CocoaPods |
 | Android | minSdk 26, compileSdk 37 (Capacitor 9 varsayılanları), Java 21, AGP 9.4.1 |
 | Play Billing | 8.3.0, kotlinx-coroutines 1.9.0, Jetpack Compose BOM 2025.06.01 (yerel paywall), activity-compose 1.8.2 (modal sunum), Tink 1.24.0 (Ed25519) |
-| Web | `@monaryo/sdk` ^1.4.0 (eş bağımlılık) |
+| Web | `@monaryo/sdk` ^1.4.2 (eş bağımlılık) |
 
 ## Kurulum
 
@@ -232,6 +232,15 @@ SDK bildirim izni istemez: akıştaki `requestNotifications` eyleminde `onReques
 SDK'nın tanımadığı bileşen türleri atlanır; `showPaywall` eylemi yerleşimin paywall'unu açar.
 İndirme ve gösterim hataları fırlatılmaz, `status: 'error'` sonucu olur; geçersiz `flowId` `validation_failed` fırlatır.
 Bağlantılar iOS ve Android'de sistem tarayıcısında, web'de yeni sekmede açılır.
+
+Akışı kendiniz çizmek ya da göstermeden önce yayında olduğunu denetlemek için yalnız belgeyi indirin (1.4.2):
+
+```ts
+const flow = await Monaryo.getFlow('onboarding'); // { id, version, document }
+```
+
+iOS ve Android'de belge sunucunun gönderdiği haliyle, web'de `@monaryo/sdk` `getFlow` sonucu olarak gelir (`renderFlow` ile çizilebilir).
+Önbelleğe alınmaz; akış yayında değilse `flow_not_found`, ağ yoksa `network_error` ile `MonaryoError` fırlatır.
 
 ## Amazon Appstore
 
@@ -502,7 +511,11 @@ await Monaryo.showInAppMessages(); // ana ekran öne geldiğinde
 
 Android'de Play'in işlemle ilgili iletilerini (ör. ödemesi reddedilen abonelik için ödeme yöntemini düzeltme şeridi) etkin
 Activity'de gösterir; etkin Activity yoksa `presentation_unavailable` verir. Kullanıcı ödemeyi düzeltirse `CustomerInfo`
-dinleyicisi tetiklenir. iOS'ta ve web'de karşılığı yoktur: çağrı bir şey yapmadan çözülür.
+dinleyicisi tetiklenir. Web'de karşılığı yoktur: çağrı bir şey yapmadan çözülür.
+
+**App Store iletileri (iOS 16+, 1.4.2).** StoreKit ödeme sorunu, fiyat artışı onayı ve win-back iletilerini uygulama öne gelince
+kendisi gösterir. İletinin uygunsuz bir anda açılmasını önlemek için `configure` sonrasında bir kez `await Monaryo.deferStoreMessages()`
+çağırın; iletiler bekletilir ve `showInAppMessages()` iOS'ta bekleyenleri gösterir. `deferStoreMessages()` Android'de ve web'de bir şey yapmaz.
 
 ### App Store'dan başlatılan satın alma (purchase intent, yalnız iOS 16.4+)
 
@@ -572,7 +585,9 @@ gönderir. Bu paket ayrıca olay göndermez; uygulamanın da göndermesi gerekme
 | `setAttConsentStatus` | `$attConsentStatus` | `unsupported_platform` | `unsupported_platform` |
 | `setLogLevel` | `Monaryo.logLevel` (os.Logger) | `Monaryo.logLevel` (Logcat) | `@monaryo/sdk` 1.4.0+ `Monaryo.logLevel`; eski sürümde `unsupported_platform` |
 | `restorePurchases({ syncWithAppStore })` | Önce `AppStore.sync()` | Yok sayılır | Yok sayılır |
-| `showInAppMessages` | Bir şey yapmadan çözülür | Play uygulama içi iletileri | Bir şey yapmadan çözülür |
+| `showInAppMessages` | Bekletilen App Store iletileri (16+) | Play uygulama içi iletileri | Bir şey yapmadan çözülür |
+| `deferStoreMessages` | App Store iletilerini bekletir (16+) | Bir şey yapmadan çözülür | Bir şey yapmadan çözülür |
+| `getFlow` | MonaryoSwift `getFlow`; belge olduğu gibi | `Monaryo.getFlow`; belge olduğu gibi | `@monaryo/sdk` `getFlow` |
 | `onPurchaseIntent`, `purchaseIntent` | StoreKit `PurchaseIntent` (16.4+) | Çağrılmaz; `unsupported_platform` | Çağrılmaz; `unsupported_platform` |
 
 ## Hata kodları

@@ -4,6 +4,25 @@ Notable changes to the Monaryo Unity SDK (`com.monaryo.unity`) are recorded in t
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `Monaryo.GetFlowAsync(flowId)`: downloads the published flow as `MonaryoFlow` (`Id`, `Version`, `DocumentJson`) (contract 3.13.1); also works in the Editor, on desktop and in WebGL.
+- `Monaryo.DeferStoreMessages()`: on iOS 16+ holds App Store messages back; on iOS `ShowInAppMessages()` shows the pending ones.
+
+### Changed
+
+- On iOS `ShowInAppMessages()` now shows the held-back App Store messages (it used to work only on Android).
+
+### Fixed
+
+- Google Play products defined as "consumable" in the console now come from the server with the offerings
+  (`consumableProducts`, contract 3.4.5) and are consumed after purchase. Previously only products passed in
+  `consumableProductIds` were consumed, and buying an unlisted product a second time failed with `ITEM_ALREADY_OWNED`.
+- A purchase the server definitively rejected (a 4xx other than 408 and 429) is no longer sent again on every launch; the device keeps it
+  as rejected for 7 days and then tries once more. The user's payment stays with the store.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

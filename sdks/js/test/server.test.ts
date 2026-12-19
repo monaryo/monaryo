@@ -35,7 +35,7 @@ describe('getSubscriber', () => {
     const call = calls[0]!;
     assert.equal(call.url, `${BASE}/sdk/v1/subscribers/%24anon%3A3f1c2b8e-6a8b-4c1d-9e2f-0a1b2c3d4e5f`);
     assert.equal(call.headers['authorization'], `Bearer ${SECRET}`);
-    assert.equal(call.headers['x-monaryo-sdk'], 'js/1.4.1');
+    assert.equal(call.headers['x-monaryo-sdk'], 'js/1.4.2');
     assert.equal(call.headers['x-monaryo-platform'], 'server');
   });
 

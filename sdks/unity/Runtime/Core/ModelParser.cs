@@ -286,6 +286,19 @@ namespace MonaryoSdk
         }
 
         /// <summary>Köprünün akış sonucunu (<c>{ type, answers, lastScreenId?, error? }</c>) çözer.</summary>
+        /// <summary><c>{ id, version, document }</c>; belge nesne olarak doğrulanır ve JSON metni olarak taşınır.</summary>
+        public static MonaryoFlow ParseFlow(string json)
+        {
+            return Decode(json, "MonaryoFlow", value =>
+            {
+                var raw = Object(value, "flow");
+                var version = Long(Get(raw, "version"), "flow.version");
+                if (version < 1 || version > int.MaxValue) throw Fail("flow.version", "pozitif tamsayı");
+                var document = Object(Get(raw, "document"), "flow.document");
+                return new MonaryoFlow(String(Get(raw, "id"), "flow.id"), (int)version, Json.Serialize(document));
+            });
+        }
+
         public static FlowResult ParseFlowResult(string json)
         {
             return Decode(json, "FlowResult", value =>

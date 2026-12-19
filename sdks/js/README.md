@@ -77,7 +77,7 @@ Yapılandırmadan sonra aynı örneğe `Monaryo.shared` ile erişilebilir.
 - **Kimlik:** İlk açılışta `$anon:<uuid-v4>` üretilir ve depolamada saklanır. `logIn` sonrası gerçek kimlik saklanır; `logOut` her çağrıda yeni anonim kimlik üretir ve önbelleği temizler.
 - **Dinleyici:** Yalnız içerik değiştiğinde bildirim yapılır (`requestedAt` farkı sayılmaz). Hata fırlatan dinleyici diğerlerini durdurmaz.
 - **Günlük düzeyi (1.4.0):** SDK konsola `logLevel` ayarına göre yazar: `none`, `error`, `warn` (varsayılan), `info`, `debug`. Seçilen düzey ve ondan önemli satırlar yazılır. Ayar süreç geneldir (hazır paywall, akış ve Customer Center çizicileri dahil); `Monaryo.configure({ logLevel: 'debug' })` ya da sonradan `Monaryo.logLevel = 'none'` ile verilir. Günlükte `appUserId`, anahtar ve jeton bulunmaz.
-- Her istekte `Authorization: Bearer <anahtar>`, `X-Monaryo-SDK: js/1.4.0` ve `X-Monaryo-Platform: web` başlıkları gönderilir; doğrulama kapalı değilse `X-Monaryo-Nonce` da eklenir.
+- Her istekte `Authorization: Bearer <anahtar>`, `X-Monaryo-SDK: js/1.4.2` ve `X-Monaryo-Platform: web` başlıkları gönderilir; doğrulama kapalı değilse `X-Monaryo-Nonce` da eklenir.
 
 ### Yerleşimler (placement)
 

@@ -4,6 +4,18 @@ Notable changes to this package are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `Monaryo.deferStoreMessages()` and `Monaryo.showStoreMessages()`: on iOS 16+ hold App Store messages (billing issue, price increase consent, win-back) back and show them at a suitable moment. Do nothing outside iOS.
+
+### Fixed
+
+- Google Play products defined as "consumable" in the console now come from the server with the offerings
+  (`consumableProducts`, contract 3.4.5) and are consumed after purchase. Previously only products passed in
+  `consumableProductIds` were consumed, and buying an unlisted product a second time failed with `ITEM_ALREADY_OWNED`.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

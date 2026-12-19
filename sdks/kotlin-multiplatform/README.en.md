@@ -8,7 +8,7 @@ Kotlin SDK (`com.monaryo`, Google Play Billing 8.3.0) on Android and to **Monary
 requests, caching, signature verification and store flows run in the native SDKs (the `X-Monaryo-SDK` header is also sent by the native
 layer); this package adds validation, model mapping and uniform error codes.
 
-- Version: 1.4.0 (changes: [CHANGELOG.en.md](./CHANGELOG.en.md))
+- Version: 1.4.2 (changes: [CHANGELOG.en.md](./CHANGELOG.en.md))
 - Contract: `contracts/sdk-v1.md` (3.1–3.10, 3.6.1, 7, 7.2, 7.5, 7.6)
 
 ## Version compatibility
@@ -18,8 +18,8 @@ layer); this package adds validation, model mapping and uniform error codes.
 | Kotlin | 2.0.21 (the consuming project must use 2.0.21 or later) |
 | Gradle / AGP / JDK | Gradle 8.11.1, AGP 8.7.3, JDK 17 |
 | Targets | `androidTarget()` (minSdk 24, compileSdk 35, JVM 17), `iosArm64()`, `iosSimulatorArm64()`, `iosX64()` |
-| Native Android SDK | `com.monaryo:monaryo-android` 1.4.0 (Play Billing 8.3.0) |
-| Native iOS SDK | MonaryoSwift 1.4.0 (iOS 15+, Swift 6) + the `MonaryoKMPBridge` Swift package in this folder |
+| Native Android SDK | `com.monaryo:monaryo-android` 1.4.2 (Play Billing 8.3.0) |
+| Native iOS SDK | MonaryoSwift 1.4.2 (iOS 15+, Swift 6) + the `MonaryoKMPBridge` Swift package in this folder |
 | Libraries | kotlinx-coroutines 1.9.0 (`api`), kotlinx-serialization-json 1.7.3, atomicfu 0.25.0 |
 
 ## Installation
@@ -50,7 +50,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation("com.monaryo:monaryo-kmp:1.4.1")
+            implementation("com.monaryo:monaryo-kmp:1.4.2")
         }
     }
 }
@@ -167,7 +167,8 @@ All functions are on the `com.monaryo.kmp.Monaryo` object; unless noted otherwis
 | `restorePurchases(syncWithAppStore: Boolean): CustomerInfo` | 1.4.0: calls `AppStore.sync()` first on iOS (may ask for the password); ignored on Android |
 | `purchase(intent: StorePurchaseIntent): PurchaseResult` | 1.4.0, iOS: starts a deferred App Store purchase; `unsupported_platform` on Android |
 | `logLevel: LogLevel` (property) | 1.4.0: log level of the native SDK (`NONE`, `ERROR`, `WARN` default, `INFO`, `DEBUG`) |
-| `showInAppMessages()` (not `suspend`) | 1.4.0, Android: Play in-app messages; never throws, does nothing on iOS |
+| `showInAppMessages()` (not `suspend`) | 1.4.0, Android: Play in-app messages; 1.4.2, iOS: held-back App Store messages. Never throws |
+| `deferStoreMessages()` (not `suspend`) | 1.4.2, iOS 16+: holds App Store messages back until `showInAppMessages()` is called; does nothing on Android |
 | `appAccountToken(appUserId): String`, `obfuscatedAccountId(appUserId): String` (not `suspend`) | 1.4.0: store identifiers that link a purchase to the subscriber (contract 7.6); pure functions |
 | `logIn(appUserId): LogInResult`, `logOut(): CustomerInfo` | Linking an identity and a new anonymous identity |
 | `redeemWebPurchase(codeOrUrl): CustomerInfo` | Attaches a purchase made through a purchase link without an identity to the current user (contract 3.16) |
@@ -183,6 +184,7 @@ All functions are on the `com.monaryo.kmp.Monaryo` object; unless noted otherwis
 | `changeSubscription(pkg, replacementMode = AUTOMATIC, oldProductId = null): PurchaseResult` | Plan change; on iOS the App Store handles it |
 | `recordPurchase(productId, transactionId?, purchaseToken?, isSubscription?, presentedOfferingId?): CustomerInfo` | Reports your own purchase in observer mode |
 | `presentPaywallForPlacement(placement): PaywallResult` | Shows the paywall assigned to the placement |
+| `getFlow(flowId): MonaryoFlow` | 1.4.2: downloads the published flow as `id`, `version`, `documentJson` (the document as the server sent it); not cached |
 | `presentFlow(flowId, options = FlowOptions()): FlowResult` | Shows the onboarding flow full screen: `Completed`, `Dismissed`, `Error` (see [Onboarding flows](#onboarding-flows)) |
 | `presentCustomerCenter(options = CustomerCenterOptions()): CustomerCenterResult` | Ready-made subscription management screen: `Dismissed`, `Restored`, `Error`. As of 1.4.0 the cancel and refund flow turned on in the console (Purchase Setup → Customer center) also works on this screen: reason survey, a fitting offer, the store's screen. No extra code is needed. Options: `supportEmail`, `supportUrl`, `locale`, `strings` |
 
@@ -268,6 +270,14 @@ The SDK never asks for notification permission: the flow's `requestNotifications
 Component types the SDK does not know are skipped; the `showPaywall` action opens the placement's paywall.
 Download and presentation errors are not thrown; they come back as `FlowResult.Error`; a second call while a flow is open returns
 `Error` carrying `presentation_unavailable`. An invalid `flowId` throws `validation_failed`. Links open in the system browser.
+
+To draw the flow with your own UI or to check that it is published before showing it, download only the document (1.4.2):
+
+```kotlin
+val flow = Monaryo.getFlow("onboarding") // flow.documentJson: the document as the server sent it
+```
+
+`getFlow` does not cache; it throws `MonaryoException` with `flow_not_found` when the flow is not published and `network_error` without a network.
 
 ### Web purchase link (redemption code)
 
@@ -385,8 +395,13 @@ these purchases. On Android the listener is never called and `purchase(intent)` 
 **Play in-app messages (Android).** `Monaryo.showInAppMessages()` shows Play's transactional messages: when a subscription
 payment is declined the user can fix the payment method without leaving the app; if they do, purchases are reported again and
 `customerInfoFlow` updates. Call it when the main screen comes to the foreground (`onResume`); the foreground `Activity` is used
-automatically. It is not a suspending function and never throws; it does nothing before configuration, with the Test Store or
-Amazon, and on iOS.
+automatically. It is not a suspending function and never throws; it does nothing before configuration and with the Test Store or
+Amazon.
+
+**App Store messages (iOS 16+, 1.4.2).** StoreKit itself shows billing issue, price increase consent and win-back messages when the
+app comes to the foreground. To keep a message from opening at a bad moment, call `Monaryo.deferStoreMessages()` once after
+`configure`; messages are held back and on iOS `Monaryo.showInAppMessages()` shows the pending ones. `deferStoreMessages()` does
+nothing on Android.
 
 **Linking purchases to the subscriber (contract 7.6).** On every purchase the native SDK sends `appAccountToken` on iOS and
 `obfuscatedAccountId` on Android, so purchases completed outside the app (offer codes, payments awaiting approval) are written to
@@ -467,7 +482,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On i
 1. Add the optional artifact to the Android app module (or `androidMain`):
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
    ```
 2. Download `AppstoreAuthenticationKey.pem` (Amazon Developer Console > My Apps > app > Additional information > **View public key**) and put it in `app/src/main/assets/`. Without the file Amazon does not start purchases and logcat shows `DATA_AUTH_KEY_LOAD_FAILURE`.
 3. In the Monaryo console add the Amazon SKUs as products, link them to packages (the term SKU for subscriptions) and enter the shared key: `docs/amazon-appstore.md`.
@@ -532,7 +547,7 @@ are in the table in the [MonaryoSwift README](https://github.com/monaryo/monaryo
 - On iOS, the shared module's framework must be **static** and the `MonaryoKMPBridge` package must be added to the app target.
   The `ios-bridge` package depends on MonaryoSwift through a relative path in the repository (`../../swift`); the folder layout must be preserved.
   The Kotlin library comes from Maven Central, while the bridge package is added from a copy of the repository.
-- The Android artifact declares the `com.monaryo:monaryo-android:1.4.1` dependency; both packages are on Maven Central.
+- The Android artifact declares the `com.monaryo:monaryo-android:1.4.2` dependency; both packages are on Maven Central.
 - The paywall and the Customer Center are presented only as modals; to embed them as Compose / SwiftUI components, use the native SDKs
   directly.
 - On Android, purchases and presentation need a foreground `Activity`; otherwise `store_error` / `presentation_unavailable`

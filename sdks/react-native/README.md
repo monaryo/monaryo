@@ -327,6 +327,14 @@ SDK'nın tanımadığı bileşen türleri atlanır; `showPaywall` eylemi yerleş
 hataları ve başka bir ekran açıkken yapılan çağrı (`presentation_unavailable`) `MonaryoError` fırlatır. Bağlantılar sistem
 tarayıcısında açılır.
 
+Akışı kendiniz çizmek ya da göstermeden önce yayında olduğunu denetlemek için yalnız belgeyi indirin (1.4.2):
+
+```ts
+const flow = await Monaryo.getFlow('onboarding'); // { id, version, document }; belge sunucunun gönderdiği haliyle
+```
+
+`getFlow` önbelleğe almaz; akış yayında değilse `flow_not_found`, ağ yoksa `network_error` ile `MonaryoError` fırlatır.
+
 ## Amazon Appstore
 
 Fire tablet, Fire TV ve Amazon Appstore'dan dağıtılan Android yapıları için isteğe bağlı destek (Amazon Appstore SDK 3.0.9).
@@ -512,7 +520,11 @@ await Monaryo.showInAppMessages(); // ana ekran öne geldiğinde
 
 Android'de Play'in işlemle ilgili iletilerini (ör. ödemesi reddedilen abonelik için ödeme yöntemini düzeltme şeridi) etkin
 Activity'de gösterir; etkin Activity yoksa `presentation_unavailable` verir. Kullanıcı ödemeyi düzeltirse `CustomerInfo`
-dinleyicisi tetiklenir. iOS'ta karşılığı yoktur: çağrı bir şey yapmadan çözülür.
+dinleyicisi tetiklenir.
+
+**App Store iletileri (iOS 16+, 1.4.2).** StoreKit ödeme sorunu, fiyat artışı onayı ve win-back iletilerini uygulama öne gelince
+kendisi gösterir. İletinin uygunsuz bir anda açılmasını önlemek için `configure` sonrasında bir kez `await Monaryo.deferStoreMessages()`
+çağırın; iletiler bekletilir ve `showInAppMessages()` iOS'ta bekleyenleri gösterir. `deferStoreMessages()` Android'de bir şey yapmaz.
 
 ### App Store'dan başlatılan satın alma (purchase intent, yalnız iOS 16.4+)
 

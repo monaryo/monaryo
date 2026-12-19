@@ -328,6 +328,14 @@ Download and presentation errors are not thrown; they come back as `status: 'err
 configuration errors and a call made while another screen is open (`presentation_unavailable`) throw `MonaryoError`. Links open in
 the system browser.
 
+To draw the flow yourself or to check that it is published before showing it, download only the document (1.4.2):
+
+```ts
+const flow = await Monaryo.getFlow('onboarding'); // { id, version, document }; the document as the server sent it
+```
+
+`getFlow` does not cache; it throws `MonaryoError` with `flow_not_found` when the flow is not published and `network_error` without a network.
+
 ## Amazon Appstore
 
 Optional support for Fire tablets, Fire TV and Android builds distributed through the Amazon Appstore (Amazon Appstore SDK 3.0.9).
@@ -514,7 +522,11 @@ await Monaryo.showInAppMessages(); // when the main screen comes to the foregrou
 
 On Android this shows Play's transactional messages (e.g. the fix-your-payment-method banner for a subscription whose
 payment was declined) in the current Activity; without one it fails with `presentation_unavailable`. If the user fixes the
-payment, the `CustomerInfo` listener fires. On iOS there is no equivalent: the call resolves without doing anything.
+payment, the `CustomerInfo` listener fires.
+
+**App Store messages (iOS 16+, 1.4.2).** StoreKit itself shows billing issue, price increase consent and win-back messages when the
+app comes to the foreground. To keep a message from opening at a bad moment, call `await Monaryo.deferStoreMessages()` once after
+`configure`; messages are held back and on iOS `showInAppMessages()` shows the pending ones. `deferStoreMessages()` does nothing on Android.
 
 ### Purchases started from the App Store (purchase intent, iOS 16.4+ only)
 

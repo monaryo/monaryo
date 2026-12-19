@@ -192,8 +192,16 @@ final class MonaryoUnityBridge: @unchecked Sendable {
             // Sessiz eşitleme aynı akıştır; kullanıcıya parola sorabilecek `AppStore.sync()` hiç çağrılmaz.
             core.restorePurchases(promise: promise)
         case "showInAppMessages":
-            // Play uygulama içi iletileri yalnız Android'de vardır.
-            promise.resolve(.none)
+            // iOS'ta `deferStoreMessages` ile bekletilen App Store iletileri gösterilir.
+            core.showStoreMessages(promise: promise)
+        case "deferStoreMessages":
+            core.deferStoreMessages(promise: promise)
+        case "getFlow":
+            guard let flowId = args.string("flowId") else {
+                promise.reject(MonaryoUnityFailure(code: "validation_failed", message: "flowId zorunludur."))
+                return
+            }
+            core.getFlow(flowId: flowId, promise: promise)
         case "purchaseIntent":
             guard let productIdentifier = args.string("productIdentifier") else {
                 promise.reject(MonaryoUnityFailure(code: "validation_failed", message: "productIdentifier zorunludur."))

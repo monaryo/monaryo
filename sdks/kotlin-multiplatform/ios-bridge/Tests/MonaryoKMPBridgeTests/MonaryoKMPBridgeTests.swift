@@ -186,6 +186,42 @@ final class MonaryoKMPBridgeTests: XCTestCase {
         let promise = RecordingPromise()
         MonaryoKMPCore().presentFlow(flowId: "onboarding", handlesNotifications: true, promise: promise)
         XCTAssertEqual(promise.failure?.code, "not_configured")
+        let download = RecordingPromise()
+        MonaryoKMPCore().getFlow(flowId: "onboarding", promise: download)
+        XCTAssertEqual(download.failure?.code, "not_configured")
+    }
+
+    func testDownloadedFlowCarriesTheDocumentAsSent() throws {
+        // Sözleşmedeki örnek belgeye tanınmayan bir alan eklenir: ortak kod belgeyi olduğu gibi uygulamaya verir.
+        let example = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/examples/flow-v1.example.json")
+        var document = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: example)) as? [String: Any])
+        document["x-future"] = true
+        let response = try JSONSerialization.data(withJSONObject: ["id": "onboarding", "version": 3, "document": document])
+        let flow = try JSONDecoder().decode(MonaryoFlow.self, from: response)
+        let json = try MonaryoKMPJSON.flowDocumentString(flow)
+        let decoded = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        XCTAssertEqual(decoded["id"] as? String, "onboarding")
+        XCTAssertEqual(decoded["version"] as? Int, 3)
+        XCTAssertEqual(decoded["document"] as? NSDictionary, document as NSDictionary)
+    }
+
+    func testStoreMessageCallsResolveWithoutConfiguration() {
+        // Erteleme ve gösterme yapılandırma beklemez ve hata vermez (macOS'ta ve iOS 16 öncesinde bir şey yapmaz).
+        let defer_ = RecordingPromise()
+        MonaryoKMPCore().deferStoreMessages(promise: defer_)
+        let show = RecordingPromise()
+        MonaryoKMPCore().showStoreMessages(promise: show)
+        let deadline = Date().addingTimeInterval(2)
+        while (defer_.value == nil || show.value == nil) && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertNil(defer_.failure)
+        XCTAssertEqual(defer_.value, MonaryoKMPValue.none)
+        XCTAssertNil(show.failure)
+        XCTAssertEqual(show.value, MonaryoKMPValue.none)
     }
 
     func testFlowNotFoundKeepsCodeAndStatus() {

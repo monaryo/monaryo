@@ -23,6 +23,7 @@ import com.monaryo.internal.CustomerCenterConfig
 import com.monaryo.internal.CustomerCenterEvent
 import com.monaryo.internal.CustomerCenterEventDraft
 import com.monaryo.internal.CustomerCenterTarget
+import com.monaryo.internal.ConsumableCatalog
 import com.monaryo.internal.CustomerInfoCache
 import com.monaryo.internal.DeviceInfo
 import com.monaryo.internal.EventDispatcher
@@ -42,6 +43,7 @@ import com.monaryo.internal.PaywallEvent
 import com.monaryo.internal.PaywallStateStore
 import com.monaryo.internal.PaywallVariables
 import com.monaryo.internal.PendingPurchaseStore
+import com.monaryo.internal.RejectedPurchaseStore
 import com.monaryo.internal.PlayBillingGateway
 import com.monaryo.internal.ProductMatcher
 import com.monaryo.internal.ProductType
@@ -159,7 +161,9 @@ public class Monaryo internal constructor(
     private val eventQueue = EventQueue(store, logger)
     private val eventDispatcher = EventDispatcher(api, eventQueue, clock, logger)
     private val pendingPurchases = PendingPurchaseStore(store, clock, logger)
+    private val rejectedPurchases = RejectedPurchaseStore(store, clock, logger)
     private val unreportedPurchases = UnreportedPurchaseStore(store, clock, logger)
+    private val consumables = ConsumableCatalog(store, logger, consumableProductIds)
     private val provisional = ProvisionalAccess(
         // `ENFORCED` yalnız sunucunun imzaladığı hakka güvenmeyi seçer; `DISABLED` kipinde eşleme doğrulanamaz.
         isEnabled = entitlementVerification != EntitlementVerificationMode.DISABLED && !observerMode && !useTestStore &&
@@ -168,7 +172,7 @@ public class Monaryo internal constructor(
         store = store,
         clock = clock,
         logger = logger,
-        consumableProductIds = consumableProductIds,
+        isConsumable = consumables::contains,
         deviceInfo = deviceInfo,
         obfuscate = ::obfuscate,
     )
@@ -445,6 +449,8 @@ public class Monaryo internal constructor(
             offeringsCache.save(user, response.rawJson, placement)
             // Eşleme uygulamaya aittir; yalnız imzası doğrulanan yanıttan alınır.
             if (response.verification == VerificationResult.VERIFIED) provisional.saveMap(response.rawJson)
+            // Tüketilebilir liste doğrulaması başarısız yanıttan alınmaz; doğrulama kapalıysa bağlantıya güvenilir.
+            if (response.verification != VerificationResult.FAILED) consumables.save(response.rawJson)
             syncProvisionalInBackground()
             response.raw
         } catch (e: MonaryoException) {
@@ -1490,7 +1496,10 @@ public class Monaryo internal constructor(
                     return e
                 }
                 unreportedPurchases.remove(purchase.id)
-                if (purchase.store == UnreportedPurchase.STORE_GOOGLE) rejectProvisional(purchase.token, e)
+                if (purchase.store == UnreportedPurchase.STORE_GOOGLE) {
+                    rejectedPurchases.add(purchase.token)
+                    rejectProvisional(purchase.token, e)
+                }
                 logger.error("Bildirilemeyen satın almayı sunucu reddetti (${e.code}); listeden silindi.", e)
             }
         }
@@ -1544,7 +1553,9 @@ public class Monaryo internal constructor(
     /** Satın alma akışı dışında gelen (örn. beklemeden tamamlanan) işlemleri bildirir. */
     private suspend fun handleExternalPurchases(purchases: List<Purchase>) {
         // Play aynı satın almayı yeniden bildirebilir; bu oturumda sonuçlanan jeton ikinci kez gönderilmez.
-        val completed = purchases.filter { isPurchased(it) && it.purchaseToken !in settledTokens }
+        val completed = purchases.filter {
+            isPurchased(it) && it.purchaseToken !in settledTokens && !rejectedPurchases.contains(it.purchaseToken)
+        }
         if (completed.isEmpty()) return
         if (!observerMode) {
             // Bildirim şimdi başarısız olsa da sonraki taramada başarılınca `purchase_completed` gönderilir. Bekleyen
@@ -1574,8 +1585,9 @@ public class Monaryo internal constructor(
             throw e
         } catch (e: MonaryoException) {
             if (e.status != null && e.status in 400..499 && !e.isTransient) {
-                // Sunucu jetonu kalıcı olarak reddetti; bu oturumda yeniden gönderilmez.
+                // Sunucu jetonu kalıcı olarak reddetti; uygulama yeniden açılsa da yeniden gönderilmez.
                 settledTokens += purchase.purchaseToken
+                rejectedPurchases.add(purchase.purchaseToken)
                 pendingPurchases.take(pendingKey)
                 logger.error("Sunucu işlemi reddetti: ${purchase.products} (${e.code}).", e)
             } else {
@@ -1590,7 +1602,7 @@ public class Monaryo internal constructor(
     }
 
     private fun isConsumable(purchase: Purchase, isSubscription: Boolean): Boolean =
-        !observerMode && !isSubscription && purchase.products.any { it in consumableProductIds }
+        !observerMode && !isSubscription && purchase.products.any(consumables::contains)
 
     /**
      * Önceki oturumdan kalan, onaylanmamış ya da tüketilmemiş işlemleri Monaryo'ya bildirir.
@@ -1629,7 +1641,7 @@ public class Monaryo internal constructor(
      * oturumda sonuçlanan jetonlar yeniden gönderilmez.
      */
     private fun needsSync(purchase: Purchase, isSubscription: Boolean): Boolean {
-        if (purchase.purchaseToken in settledTokens) return false
+        if (purchase.purchaseToken in settledTokens || rejectedPurchases.contains(purchase.purchaseToken)) return false
         return !purchase.isAcknowledged || isConsumable(purchase, isSubscription)
     }
 
@@ -1706,7 +1718,9 @@ public class Monaryo internal constructor(
          * @param apiKey Herkese açık anahtar (`mpk_`). Gizli anahtar (`msk_`) reddedilir.
          * @param appUserId Geliştiricinin kullanıcı kimliği; verilmezse kalıcı anonim kimlik kullanılır.
          * @param baseUrl Monaryo API adresi; varsayılan [DEFAULT_BASE_URL].
-         * @param consumableProductIds Satın alındıktan sonra tüketilecek tek seferlik Play ürün kimlikleri.
+         * @param consumableProductIds Satın alındıktan sonra tüketilecek tek seferlik Play ürün kimlikleri. Konsolda
+         *   "tüketilebilir" türüyle tanımlanan ürünler tekliflerle birlikte sunucudan da gelir; burada yalnız konsolda
+         *   olmayanlar verilmelidir.
          * @param entitlementVerification İmzalı yanıt doğrulama kipi (sözleşme 3.7.3); varsayılan
          * [EntitlementVerificationMode.INFORMATIONAL].
          * @param signingPublicKeys Uygulamaya gömülü Ed25519 açık anahtarları (32 bayt, standart base64). Verilirse

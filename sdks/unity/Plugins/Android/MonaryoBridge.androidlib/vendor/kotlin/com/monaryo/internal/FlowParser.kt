@@ -42,7 +42,8 @@ internal object FlowParser {
     /** `{ "flow": { "id", "version", "document" } }` gövdesini çözer; çizilemeyen belge `invalid_response` verir. */
     fun parseResponse(body: String): MonaryoFlow = try {
         val flow = JSONObject(body).getJSONObject("flow")
-        MonaryoFlow(flow.getString("id"), flow.getInt("version"), parseDocument(flow.getJSONObject("document")))
+        val document = flow.getJSONObject("document")
+        MonaryoFlow(flow.getString("id"), flow.getInt("version"), parseDocument(document), document.toString())
     } catch (e: JSONException) {
         throw JsonParser.invalidResponse(e)
     }

@@ -97,6 +97,18 @@ object MonaryoUnityBridge {
             "presentPaywall" -> presentPaywall(activity, requestId, args)
             "presentCustomerCenter" -> presentCustomerCenter(activity, requestId, args)
             "presentFlow" -> presentFlow(activity, requestId, args)
+            "getFlow" -> {
+                val flowId = args.optStringOrNull("flowId")
+                    ?: return fail(requestId, MonaryoException(MonaryoException.VALIDATION_FAILED, "flowId zorunludur."))
+                run(requestId) { instance ->
+                    val flow = instance.getFlow(flowId)
+                    JSONObject()
+                        .put("id", flow.id)
+                        .put("version", flow.version)
+                        .put("document", JSONObject(flow.documentJson))
+                        .toString()
+                }
+            }
             "resolveFlowNotifications" -> {
                 val flowRequestId = args.optStringOrNull("requestId")
                     ?: return fail(requestId, MonaryoException(MonaryoException.VALIDATION_FAILED, "requestId zorunludur."))
@@ -107,6 +119,8 @@ object MonaryoUnityBridge {
             // yalnız iOS'ta anlamlıdır ve burada yok sayılır.
             "restorePurchases", "syncPurchases" -> run(requestId) { BridgeJson.customerInfo(it.restorePurchases()).toString() }
             "showInAppMessages" -> showInAppMessages(activity, requestId)
+            // App Store iletilerini bekletmek yalnız iOS'ta vardır; C# katmanı bu çağrıyı Android'de zaten yapmaz.
+            "deferStoreMessages" -> succeed(requestId, null)
             // App Store'dan başlatılan satın alma yalnız iOS'ta vardır; C# katmanı bu çağrıyı Android'de zaten yapmaz.
             "purchaseIntent" -> fail(
                 requestId,

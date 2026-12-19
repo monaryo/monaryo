@@ -8,7 +8,7 @@ Kotlin SDK'sına (`com.monaryo`, Google Play Billing 8.3.0), iOS'ta **MonaryoSwi
 istekleri, önbellek, imza doğrulama ve mağaza akışları yerel SDK'larda yapılır (`X-Monaryo-SDK` başlığını da yerel
 katman gönderir); bu paket doğrulama, model çevirisi ve tek tip hata kodları ekler.
 
-- Sürüm: 1.4.0 (değişiklikler: [CHANGELOG.md](./CHANGELOG.md), English: [CHANGELOG.en.md](./CHANGELOG.en.md))
+- Sürüm: 1.4.2 (değişiklikler: [CHANGELOG.md](./CHANGELOG.md), English: [CHANGELOG.en.md](./CHANGELOG.en.md))
 - Sözleşme: `contracts/sdk-v1.md` (3.1–3.10, 3.6.1, 7, 7.2, 7.5, 7.6)
 
 ## Sürüm uyumluluğu
@@ -18,8 +18,8 @@ katman gönderir); bu paket doğrulama, model çevirisi ve tek tip hata kodları
 | Kotlin | 2.0.21 (tüketici proje 2.0.21 ya da daha yenisi olmalı) |
 | Gradle / AGP / JDK | Gradle 8.11.1, AGP 8.7.3, JDK 17 |
 | Hedefler | `androidTarget()` (minSdk 24, compileSdk 35, JVM 17), `iosArm64()`, `iosSimulatorArm64()`, `iosX64()` |
-| Android yerel SDK | `com.monaryo:monaryo-android` 1.4.0 (Play Billing 8.3.0) |
-| iOS yerel SDK | MonaryoSwift 1.4.0 (iOS 15+, Swift 6) + bu klasördeki `MonaryoKMPBridge` Swift paketi |
+| Android yerel SDK | `com.monaryo:monaryo-android` 1.4.2 (Play Billing 8.3.0) |
+| iOS yerel SDK | MonaryoSwift 1.4.2 (iOS 15+, Swift 6) + bu klasördeki `MonaryoKMPBridge` Swift paketi |
 | Kütüphaneler | kotlinx-coroutines 1.9.0 (`api`), kotlinx-serialization-json 1.7.3, atomicfu 0.25.0 |
 
 ## Kurulum
@@ -50,7 +50,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation("com.monaryo:monaryo-kmp:1.4.1")
+            implementation("com.monaryo:monaryo-kmp:1.4.2")
         }
     }
 }
@@ -166,7 +166,8 @@ Bütün işlevler `com.monaryo.kmp.Monaryo` nesnesindedir; aksi belirtilmedikçe
 | `restorePurchases(syncWithAppStore: Boolean): CustomerInfo` | 1.4.0: iOS'ta önce `AppStore.sync()` (parola isteyebilir); Android'de yok sayılır |
 | `purchase(intent: StorePurchaseIntent): PurchaseResult` | 1.4.0, iOS: ertelenen App Store satın almasını başlatır; Android'de `unsupported_platform` |
 | `logLevel: LogLevel` (özellik) | 1.4.0: yerel SDK'nın günlük düzeyi (`NONE`, `ERROR`, `WARN` varsayılan, `INFO`, `DEBUG`) |
-| `showInAppMessages()` (`suspend` değil) | 1.4.0, Android: Play'in uygulama içi iletileri; hata fırlatmaz, iOS'ta bir şey yapmaz |
+| `showInAppMessages()` (`suspend` değil) | 1.4.0, Android: Play'in uygulama içi iletileri; 1.4.2, iOS: bekletilen App Store iletileri. Hata fırlatmaz |
+| `deferStoreMessages()` (`suspend` değil) | 1.4.2, iOS 16+: App Store iletilerini `showInAppMessages()` çağrılana kadar bekletir; Android'de bir şey yapmaz |
 | `appAccountToken(appUserId): String`, `obfuscatedAccountId(appUserId): String` (`suspend` değil) | 1.4.0: satın almayı aboneye bağlayan mağaza kimlikleri (sözleşme 7.6); saf işlevler |
 | `logIn(appUserId): LogInResult`, `logOut(): CustomerInfo` | Kimlik bağlama ve yeni anonim kimlik |
 | `redeemWebPurchase(codeOrUrl): CustomerInfo` | Satın alma bağlantısından kimliksiz yapılan satın almayı geçerli kullanıcıya bağlar (sözleşme 3.16) |
@@ -182,6 +183,7 @@ Bütün işlevler `com.monaryo.kmp.Monaryo` nesnesindedir; aksi belirtilmedikçe
 | `changeSubscription(pkg, replacementMode = AUTOMATIC, oldProductId = null): PurchaseResult` | Plan değişimi; iOS'ta değişimi App Store yönetir |
 | `recordPurchase(productId, transactionId?, purchaseToken?, isSubscription?, presentedOfferingId?): CustomerInfo` | Gözlemci kipinde kendi satın almanızı bildirir |
 | `presentPaywallForPlacement(placement): PaywallResult` | Yerleşime atanmış paywall'u gösterir |
+| `getFlow(flowId): MonaryoFlow` | 1.4.2: yayındaki akışı `id`, `version`, `documentJson` (sunucunun gönderdiği belge) olarak indirir; önbelleğe alınmaz |
 | `presentFlow(flowId, options = FlowOptions()): FlowResult` | Karşılama akışını tam ekran gösterir: `Completed`, `Dismissed`, `Error` (bkz. [Karşılama akışları](#karşılama-akışları-onboarding-flows)) |
 | `presentCustomerCenter(options = CustomerCenterOptions()): CustomerCenterResult` | Hazır abonelik yönetim ekranı: `Dismissed`, `Restored`, `Error`. 1.4.0 ile konsolda (Satın Alma Kurulumu → Müşteri merkezi) açılan iptal ve iade akışı da bu ekranda çalışır: neden anketi, uygun teklif, mağazanın ekranı. Ek kod gerekmez. Seçenekler: `supportEmail`, `supportUrl`, `locale`, `strings` |
 
@@ -268,6 +270,14 @@ SDK'nın tanımadığı bileşen türleri atlanır; `showPaywall` eylemi yerleş
 İndirme ve gösterim hataları fırlatılmaz, `FlowResult.Error` sonucu olur; bir akış açıkken ikinci çağrı
 `presentation_unavailable` hatası taşıyan `Error` döndürür. Geçersiz `flowId` `validation_failed` fırlatır. Bağlantılar sistem
 tarayıcısında açılır.
+
+Akışı kendi arayüzünüzle çizmek ya da göstermeden önce yayında olduğunu denetlemek için yalnız belgeyi indirin (1.4.2):
+
+```kotlin
+val flow = Monaryo.getFlow("onboarding") // flow.documentJson: sunucunun gönderdiği belge
+```
+
+`getFlow` önbelleğe almaz; akış yayında değilse `flow_not_found`, ağ yoksa `network_error` ile `MonaryoException` fırlatır.
 
 ### Web satın alma bağlantısı (kullanma kodu)
 
@@ -384,7 +394,11 @@ dinleyici hiç çağrılmaz ve `purchase(intent)` `unsupported_platform` fırlat
 **Play uygulama içi iletileri (Android).** `Monaryo.showInAppMessages()` Play'in işlemle ilgili iletilerini gösterir: aboneliğin
 ödemesi reddedildiğinde kullanıcı ödeme yöntemini uygulamadan çıkmadan düzeltebilir; düzeltirse satın almalar yeniden bildirilir
 ve `customerInfoFlow` güncellenir. Ana ekran öne geldiğinde (`onResume`) çağırın; öndeki `Activity` otomatik kullanılır. Askıya
-alınan bir işlev değildir ve hata fırlatmaz; yapılandırmadan önce, Test Store ve Amazon kipinde ve iOS'ta bir şey yapmaz.
+alınan bir işlev değildir ve hata fırlatmaz; yapılandırmadan önce, Test Store ve Amazon kipinde bir şey yapmaz.
+
+**App Store iletileri (iOS 16+, 1.4.2).** StoreKit ödeme sorunu, fiyat artışı onayı ve win-back iletilerini uygulama öne gelince
+kendisi gösterir. İletinin uygunsuz bir anda açılmasını önlemek için `configure` sonrasında bir kez `Monaryo.deferStoreMessages()`
+çağırın; iletiler bekletilir ve iOS'ta `Monaryo.showInAppMessages()` bekleyenleri gösterir. Android'de `deferStoreMessages()` bir şey yapmaz.
 
 **Satın almanın aboneye bağlanması (sözleşme 7.6).** Yerel SDK her satın almada iOS'ta `appAccountToken`, Android'de
 `obfuscatedAccountId` gönderir; uygulama dışında tamamlanan satın almalar (teklif kodu, onay bekleyen ödeme) mağaza bildirimiyle
@@ -463,7 +477,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** iOS'ta `androidStore` yok 
 1. Android uygulama modülüne (ya da `androidMain`) isteğe bağlı artifact'i ekleyin:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
    ```
 2. `AppstoreAuthenticationKey.pem` dosyasını indirin (Amazon Developer Console > My Apps > uygulama > Additional information > **View public key**) ve `app/src/main/assets/` altına koyun. Dosya yoksa Amazon satın almayı başlatmaz; logcat `DATA_AUTH_KEY_LOAD_FAILURE` yazar.
 3. Monaryo konsolunda Amazon SKU'larını ürün olarak ekleyip paketlere bağlayın (abonelikte dönem SKU'su) ve paylaşılan anahtarı girin: `docs/amazon-appstore.md`.
@@ -529,7 +543,7 @@ bağlı öznitelikler [MonaryoSwift README](https://github.com/monaryo/monaryo/b
 - iOS'ta ortak modülün framework'ü **statik** olmalı ve `MonaryoKMPBridge` paketi uygulama hedefine eklenmelidir.
   `ios-bridge` paketi MonaryoSwift'e depodaki göreli yolla (`../../swift`) bağlıdır; klasör yerleşimi korunmalıdır.
   Kotlin kitaplığı Maven Central'den gelir, köprü paketi ise depo kopyasından eklenir.
-- Android artefaktı `com.monaryo:monaryo-android:1.4.1` bağımlılığını bildirir; iki paket de Maven Central'dedir.
+- Android artefaktı `com.monaryo:monaryo-android:1.4.2` bağımlılığını bildirir; iki paket de Maven Central'dedir.
 - Paywall ve Customer Center yalnız modal olarak sunulur; Compose / SwiftUI bileşeni olarak gömmek için yerel SDK'lar
   doğrudan kullanılmalıdır.
 - Android'de satın alma ve sunum için öndeki bir `Activity` gerekir; yoksa `store_error` / `presentation_unavailable`

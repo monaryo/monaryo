@@ -18,7 +18,7 @@ Google Play Billing Library 8 üzerinde çalışır, satın almaları Monaryo su
 
 ```kotlin
 dependencies {
-    implementation("com.monaryo:monaryo-android:1.4.1")
+    implementation("com.monaryo:monaryo-android:1.4.2")
 }
 ```
 
@@ -266,6 +266,7 @@ Monaryo.shared.presentFlow(
 // Jetpack Compose ağacında çizmek için:
 val flow = Monaryo.shared.getFlow("onboarding")
 Flow(flow = flow, onFinish = { result -> onboarded = true })
+// 1.4.2: flow.documentJson, belgeyi sunucunun gönderdiği haliyle JSON metni olarak verir; kendi görünümünüz için.
 ```
 
 Ekran ve yanıt olaylarını (`flow_viewed`, `flow_screen_viewed`, `flow_answer`, `flow_completed`, `flow_dismissed`) SDK gönderir.
@@ -495,7 +496,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.**
 1. Uygulama modülüne isteğe bağlı artifact'i ekleyin:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
    ```
 2. `AppstoreAuthenticationKey.pem` dosyasını indirin (Amazon Developer Console > My Apps > uygulama > Additional information > **View public key**) ve `app/src/main/assets/` altına koyun. Dosya yoksa Amazon satın almayı başlatmaz; logcat `DATA_AUTH_KEY_LOAD_FAILURE` yazar.
 3. Monaryo konsolunda Amazon SKU'larını ürün olarak ekleyip paketlere bağlayın (abonelikte dönem SKU'su) ve paylaşılan anahtarı girin: `docs/amazon-appstore.md`.

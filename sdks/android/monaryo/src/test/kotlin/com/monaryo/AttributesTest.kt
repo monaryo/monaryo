@@ -26,7 +26,7 @@ class AttributesTest {
         assertEquals("POST", req.method)
         assertEquals("https://api.test.monaryo.com/sdk/v1/subscribers/user%40x%3A1/attributes", req.url)
         assertEquals("Bearer mpk_test_123", req.headers["Authorization"])
-        assertEquals("kotlin/1.4.1", req.headers["X-Monaryo-SDK"])
+        assertEquals("kotlin/1.4.2", req.headers["X-Monaryo-SDK"])
         assertEquals("android", req.headers["X-Monaryo-Platform"])
         val attributes = bodyOf(0)
         assertEquals(3, attributes.length())

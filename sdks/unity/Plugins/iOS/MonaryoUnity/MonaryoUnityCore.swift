@@ -365,6 +365,45 @@ final class MonaryoUnityCore: @unchecked Sendable {
     /// Akışı indirir ve tam ekran gösterir; sonuç `{type: completed|dismissed, answers, lastScreenId}` olarak döner.
     /// İndirme ve gösterim hataları reddedilir; C# katmanı bunları `FlowResultType.Error` yapar. `handlesNotifications`
     /// doğruysa bildirim izni C#'taki geri çağrıya bırakılır; değilse akış hemen sürer.
+    /// Yayındaki akışı indirir; `{ id, version, document }` (belge sunucunun gönderdiği haliyle).
+    func getFlow(flowId: String, promise: MonaryoUnityPromise) {
+        run(promise) { monaryo in
+            .string(try MonaryoUnityJSON.flowDocumentString(try await monaryo.getFlow(flowId)))
+        }
+    }
+
+    /// `deferStoreMessages` ile bekletilen App Store iletilerini gösterir (iOS 16+); hata C# tarafında yalnız günlüğe yazılır.
+    func showStoreMessages(promise: MonaryoUnityPromise) {
+        #if os(iOS) || os(visionOS)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                do {
+                    _ = try Monaryo.showStoreMessages()
+                    promise.resolve(.none)
+                } catch {
+                    promise.reject(Self.failure(from: error))
+                }
+            }
+            return
+        }
+        #endif
+        promise.resolve(.none)
+    }
+
+    /// App Store iletilerini `showInAppMessages` çağrılana kadar bekletir (iOS 16+; öncesinde bir şey yapmaz).
+    func deferStoreMessages(promise: MonaryoUnityPromise) {
+        #if os(iOS) || os(visionOS)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                Monaryo.deferStoreMessages()
+                promise.resolve(.none)
+            }
+            return
+        }
+        #endif
+        promise.resolve(.none)
+    }
+
     func presentFlow(flowId: String, handlesNotifications: Bool, promise: MonaryoUnityPromise) {
         let requests = flowNotifications
         run(promise) { monaryo in

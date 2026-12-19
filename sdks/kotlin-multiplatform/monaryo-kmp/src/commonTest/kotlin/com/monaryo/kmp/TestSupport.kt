@@ -105,7 +105,7 @@ internal class FakeNativeBridge(override val platformName: String = "ios") : Nat
     companion object {
         /** Yöntemine göre geçerli bir varsayılan yanıt. */
         fun defaultReply(call: Call): Reply = when (call.method) {
-            "configure", "presentOfferCodeRedemption", "resolveFlowNotifications", "setLogLevel", "showInAppMessages",
+            "configure", "presentOfferCodeRedemption", "resolveFlowNotifications", "setLogLevel", "showInAppMessages", "deferStoreMessages",
             "setPaywallVariables" ->
                 Reply.Value(JsonNull)
             "getAppUserId" -> Reply.Value(JsonPrimitive("user_42"))

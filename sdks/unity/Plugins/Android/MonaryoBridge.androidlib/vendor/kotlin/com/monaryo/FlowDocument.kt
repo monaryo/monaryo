@@ -7,6 +7,11 @@ public class MonaryoFlow internal constructor(
     public val id: String,
     public val version: Int,
     public val document: FlowDocument,
+    /**
+     * Sunucunun gönderdiği belge, hiçbir alanı atlanmadan JSON metni olarak (`contracts/flow-v1.json`). Sarmalayıcılar
+     * belgeyi kendi katmanlarına bununla taşır; tip güvenli erişim için [document] kullanılır.
+     */
+    public val documentJson: String,
 ) {
     override fun toString(): String = "MonaryoFlow(id=$id, version=$version, screens=${document.screens.size})"
 }

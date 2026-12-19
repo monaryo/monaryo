@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -65,6 +66,36 @@ class FlowTest {
         // Akış yüklenirken kapatıldıysa son ekran yoktur.
         bridge.responder = { FakeNativeBridge.text("""{"type":"dismissed"}""") }
         assertNull(assertIs<FlowResult.Dismissed>(Monaryo.presentFlow("onboarding")).lastScreenId)
+    }
+
+    @Test
+    fun getFlowReturnsTheDocumentAsSent() = runTest {
+        configured()
+        val document = """{"schemaVersion":1,"defaultLocale":"tr","screens":[{"id":"welcome","components":[]}],"x-future":true}"""
+        bridge.responder = { call ->
+            if (call.method == "getFlow") FakeNativeBridge.text("""{"id":"onboarding","version":3,"document":$document}""")
+            else FakeNativeBridge.defaultReply(call)
+        }
+        val flow = Monaryo.getFlow("onboarding")
+        assertEquals("onboarding", flow.id)
+        assertEquals(3, flow.version)
+        // Çizicinin tanımadığı alanlar da korunur.
+        assertEquals(document, flow.documentJson)
+        assertEquals("onboarding", bridge.lastCall("getFlow").args.text("flowId"))
+    }
+
+    @Test
+    fun getFlowValidatesAndPropagatesErrors() = runTest {
+        configured()
+        // Geçersiz kimlik köprüye gitmeden reddedilir.
+        assertEquals(MonaryoErrorCode.VALIDATION_FAILED, assertFailsWith<MonaryoException> { Monaryo.getFlow("Bad Id") }.code)
+        assertEquals(0, bridge.count("getFlow"))
+        // presentFlow'un aksine indirme hatası istisnadır.
+        bridge.responder = { FakeNativeBridge.failure("flow_not_found") }
+        assertEquals(MonaryoErrorCode.FLOW_NOT_FOUND, assertFailsWith<MonaryoException> { Monaryo.getFlow("onboarding") }.code)
+        // Belgesi nesne olmayan yanıt beklenmeyen yanıttır.
+        bridge.responder = { FakeNativeBridge.text("""{"id":"onboarding","version":3,"document":[]}""") }
+        assertEquals(MonaryoErrorCode.UNEXPECTED_RESPONSE, assertFailsWith<MonaryoException> { Monaryo.getFlow("onboarding") }.code)
     }
 
     @Test

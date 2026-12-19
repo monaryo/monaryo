@@ -297,6 +297,18 @@ class MonaryoModule(reactContext: ReactApplicationContext) : NativeMonaryoReactN
         }
     }
 
+    /** Yayındaki akışı indirir (sözleşme 3.13.1): `{ id, version, document }`; belge sunucunun gönderdiği haliyle. */
+    override fun getFlow(flowId: String, promise: Promise) {
+        run(promise) { instance ->
+            val flow = instance.getFlow(flowId)
+            JSONObject()
+                .put("id", flow.id)
+                .put("version", flow.version)
+                .put("document", JSONObject(flow.documentJson))
+                .toString()
+        }
+    }
+
     override fun resolveFlowNotifications(requestId: String, granted: Boolean) {
         flowNotificationRequests.remove(requestId)?.complete(granted)
     }
@@ -321,6 +333,11 @@ class MonaryoModule(reactContext: ReactApplicationContext) : NativeMonaryoReactN
             instance.showInAppMessages(activity)
             null
         }
+    }
+
+    /** App Store iletilerini bekletmek iOS'a özgüdür; Play iletileri zaten yalnız istendiğinde gösterilir. */
+    override fun deferStoreMessages(promise: Promise) {
+        promise.resolve(null)
     }
 
     /** App Store'dan başlatılan satın alma yalnız iOS'tadır; Android'de bekleyen karar olmaz. */

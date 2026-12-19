@@ -17,7 +17,7 @@ her işlem Monaryo sunucusunda doğrulanır. SDK, `contracts/sdk-v1.md` sözleş
 
 ```yaml
 dependencies:
-  monaryo_flutter: ^1.4.1
+  monaryo_flutter: ^1.4.2
 ```
 
 iOS projesinde `ios/Podfile` içinde `platform :ios, '15.0'` olmalıdır.
@@ -451,7 +451,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** Öteki platformlarda `Amaz
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.1
+     monaryo_flutter_amazon: ^1.4.2
    ```
 2. `android/gradle.properties` dosyasına ekleyin. Ayar yokken pakete Amazon'dan hiçbir şey girmez:
 
@@ -629,7 +629,7 @@ await showMonaryoCustomerCenter(
 | Konu | Davranış |
 |---|---|
 | Anahtar | `mpk_` zorunlu; `msk_` `secret_key_not_allowed` hatasıyla reddedilir. |
-| Başlıklar | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.4.0`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `POST` isteklerinde `Idempotency-Key`. |
+| Başlıklar | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.4.2`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `POST` isteklerinde `Idempotency-Key`. |
 | Yeniden deneme | `429`, `502`, `503`, `504` ve ağ hatalarında üstel geri çekilmeyle en çok 3 deneme; diğer `4xx` yanıtları yeniden denenmez. Zaman aşımı 15 sn. |
 | Anonim kimlik | `$anon:<uuid-v4>` `shared_preferences` içinde kalıcı saklanır. |
 | Önbellek | `CustomerInfo` kullanıcı başına cihazda saklanır; 5 dk geçerlidir. Ağ hatası, `429` ve `5xx` durumlarında süresi geçmiş önbellek döner. |
@@ -754,7 +754,9 @@ ayrıca App Tracking Transparency izni gerekir.
   alınmasın diye). Win-back teklifleri iOS 18+ gerektirir.
 - StoreKit'in uygulama içi iade ekranı (`beginRefundRequest`) yoktur: `in_app_purchase_storekit` bu API'yi sunmaz. Konsolda iade akışı açıksa
   iade Apple'ın web sayfasında istenir.
-- Play'in uygulama içi iletileri (`showInAppMessages`) yoktur: `in_app_purchase_android` bu API'yi sunmaz. iOS'ta StoreKit iletilerini kendisi gösterir.
+- Play'in uygulama içi iletileri (`showInAppMessages`) yoktur: `in_app_purchase_android` bu API'yi sunmaz. iOS'ta StoreKit iletilerini kendisi gösterir;
+  1.4.2'den beri `Monaryo.deferStoreMessages()` iletileri bekletir, `Monaryo.showStoreMessages()` uygun anda gösterir (iOS 16+,
+  `configure` beklenmez; iOS dışında bir şey yapmaz).
   Uygulama içi App Store abonelik yönetim ekranı (`showManageSubscriptions`) eklentinin 0.4.14 sürümüyle gelir ve
   Flutter 3.41 gerektirir; SDK Flutter 3.38 desteğini koruduğu için bu sürümde App Store abonelik sayfası bağlantısı açılır.
 - Paywall deneme süresi: iOS'ta tanıtım teklifinin varlığına bakılır, kullanıcının uygunluğu (daha önce deneme

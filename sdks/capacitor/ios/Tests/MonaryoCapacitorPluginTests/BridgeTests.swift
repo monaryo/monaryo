@@ -254,6 +254,45 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(error["traceId"] as? String, "t1")
     }
 
+    func testGetFlowBeforeConfigureIsRejected() {
+        let promise = RecordingPromise()
+        MonaryoCapacitorBridge().getFlow(flowId: "onboarding", promise: promise)
+        XCTAssertEqual(promise.failure?.code, "not_configured")
+    }
+
+    func testDownloadedFlowCarriesTheDocumentAsSent() throws {
+        // Sözleşmedeki örnek belgeye tanınmayan bir alan eklenir: köprü belgeyi olduğu gibi JS'e verir.
+        let example = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("contracts/examples/flow-v1.example.json")
+        var document = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: example)) as? [String: Any])
+        document["x-future"] = true
+        let response = try JSONSerialization.data(withJSONObject: ["id": "onboarding", "version": 3, "document": document])
+        let flow = try JSONDecoder().decode(MonaryoFlow.self, from: response)
+        let json = try decode(try BridgeJSON.flowDocumentString(flow))
+        XCTAssertEqual(json["id"] as? String, "onboarding")
+        XCTAssertEqual(json["version"] as? Int, 3)
+        XCTAssertEqual(json["document"] as? NSDictionary, document as NSDictionary)
+    }
+
+    func testStoreMessageCallsResolveWithoutConfiguration() {
+        // Erteleme ve gösterme yapılandırma beklemez ve hata vermez.
+        let bridge = MonaryoCapacitorBridge()
+        let deferred = RecordingPromise()
+        bridge.deferStoreMessages(promise: deferred)
+        let shown = RecordingPromise()
+        bridge.showInAppMessages(promise: shown)
+        let deadline = Date().addingTimeInterval(2)
+        while (deferred.value == nil || shown.value == nil) && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertNil(deferred.failure)
+        XCTAssertEqual(deferred.value, BridgeValue.none)
+        XCTAssertNil(shown.failure)
+        XCTAssertEqual(shown.value, BridgeValue.none)
+    }
+
     func testPresentFlowBeforeConfigureIsRejected() {
         let bridge = MonaryoCapacitorBridge()
         let promise = RecordingPromise()
@@ -355,13 +394,6 @@ final class BridgeTests: XCTestCase {
         bridge.setLogLevel(level: nil, promise: missing)
         XCTAssertEqual(missing.failure?.code, "validation_failed")
         XCTAssertEqual(Monaryo.logLevel, .debug)
-    }
-
-    func testShowInAppMessagesResolvesWithoutConfiguration() {
-        let promise = RecordingPromise()
-        MonaryoCapacitorBridge().showInAppMessages(promise: promise)
-        XCTAssertEqual(promise.value, BridgeValue.none)
-        XCTAssertNil(promise.failure)
     }
 
     func testSetPaywallVariablesBeforeConfigureIsRejected() {

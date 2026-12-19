@@ -4,6 +4,25 @@
 Biçim [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) kurallarını izler; sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) ile numaralandırılır.
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `getFlow(flowId)`: yayındaki akışı `{ id, version, document }` olarak indirir (sözleşme 3.13.1); iOS ve Android'de belge sunucunun gönderdiği haliyle, web'de `@monaryo/sdk` `getFlow` sonucu.
+- `deferStoreMessages()`: iOS 16+'da App Store iletilerini bekletir; `showInAppMessages()` iOS'ta bekleyenleri gösterir. Android'de ve web'de bir şey yapmaz.
+
+### Changed
+
+- `showInAppMessages()` iOS'ta artık bekletilen App Store iletilerini gösterir (önceden iOS'ta bir şey yapmıyordu).
+
+### Fixed
+
+- Konsolda "tüketilebilir" türüyle tanımlanan Google Play ürünleri artık tekliflerle birlikte sunucudan gelir
+  (`consumableProducts`, sözleşme 3.4.5) ve satın almadan sonra tüketilir. Önceden yalnız `consumableProductIds` ile
+  verilen ürünler tüketiliyordu; listede olmayan ürünün ikinci alımı `ITEM_ALREADY_OWNED` ile düşüyordu.
+- Sunucunun kesin olarak reddettiği satın alma (408 ve 429 dışındaki 4xx) artık her açılışta yeniden gönderilmez; işlem cihazda
+  7 gün reddedildi olarak tutulur, sonra bir kez daha denenir. Kullanıcının ödemesi mağazada kalır.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

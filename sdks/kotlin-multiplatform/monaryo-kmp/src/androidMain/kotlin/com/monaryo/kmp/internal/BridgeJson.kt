@@ -5,6 +5,7 @@ import com.monaryo.CustomerInfo
 import com.monaryo.EntitlementInfo
 import com.monaryo.FlowResult
 import com.monaryo.LogInResult
+import com.monaryo.MonaryoFlow
 import com.monaryo.NonSubscriptionTransaction
 import com.monaryo.OfferKind
 import com.monaryo.Offering
@@ -198,6 +199,13 @@ internal object BridgeJson {
                 put("error", BridgeErrors.describe(result.error).toJson())
             }
         }
+    }
+
+    /** İndirilen akış: `{id, version, document}`; belge sunucunun gönderdiği haliyle taşınır. */
+    fun flow(flow: MonaryoFlow): JsonObject = buildJsonObject {
+        put("id", flow.id)
+        put("version", flow.version)
+        put("document", Json.parseToJsonElement(flow.documentJson))
     }
 
     /** Kapanan akışın sonucu: `{type: completed|dismissed, answers, lastScreenId?}`. */

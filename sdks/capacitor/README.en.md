@@ -18,7 +18,7 @@ Release history: [CHANGELOG.en.md](./CHANGELOG.en.md).
 | iOS | 16.0+ (the Capacitor 9 minimum; StoreKit 2). Swift Package Manager and CocoaPods |
 | Android | minSdk 26, compileSdk 37 (Capacitor 9 defaults), Java 21, AGP 9.4.1 |
 | Play Billing | 8.3.0, kotlinx-coroutines 1.9.0, Jetpack Compose BOM 2025.06.01 (native paywall), activity-compose 1.8.2 (modal presentation), Tink 1.24.0 (Ed25519) |
-| Web | `@monaryo/sdk` ^1.4.0 (peer dependency) |
+| Web | `@monaryo/sdk` ^1.4.2 (peer dependency) |
 
 ## Installation
 
@@ -234,6 +234,15 @@ The SDK never asks for notification permission: the flow's `requestNotifications
 Component types the SDK does not know are skipped; the `showPaywall` action opens the placement's paywall.
 Download and presentation errors are not thrown; they come back as `status: 'error'`; an invalid `flowId` throws `validation_failed`.
 Links open in the system browser on iOS and Android and in a new tab on the web.
+
+To draw the flow yourself or to check that it is published before showing it, download only the document (1.4.2):
+
+```ts
+const flow = await Monaryo.getFlow('onboarding'); // { id, version, document }
+```
+
+On iOS and Android the document comes as the server sent it; on the web it is the `@monaryo/sdk` `getFlow` result (drawable with `renderFlow`).
+It is not cached; it throws `MonaryoError` with `flow_not_found` when the flow is not published and `network_error` without a network.
 
 ## Amazon Appstore
 
@@ -506,7 +515,11 @@ await Monaryo.showInAppMessages(); // when the main screen comes to the foregrou
 
 On Android this shows Play's transactional messages (e.g. the fix-your-payment-method banner for a subscription whose
 payment was declined) in the current Activity; without one it fails with `presentation_unavailable`. If the user fixes the
-payment, the `CustomerInfo` listener fires. On iOS and on the web there is no equivalent: the call resolves without doing anything.
+payment, the `CustomerInfo` listener fires. On the web there is no equivalent: the call resolves without doing anything.
+
+**App Store messages (iOS 16+, 1.4.2).** StoreKit itself shows billing issue, price increase consent and win-back messages when the
+app comes to the foreground. To keep a message from opening at a bad moment, call `await Monaryo.deferStoreMessages()` once after
+`configure`; messages are held back and on iOS `showInAppMessages()` shows the pending ones. `deferStoreMessages()` does nothing on Android and the web.
 
 ### Purchases started from the App Store (purchase intent, iOS 16.4+ only)
 
@@ -576,7 +589,9 @@ This package sends no additional events, and the app does not need to either.
 | `setAttConsentStatus` | `$attConsentStatus` | `unsupported_platform` | `unsupported_platform` |
 | `setLogLevel` | `Monaryo.logLevel` (os.Logger) | `Monaryo.logLevel` (Logcat) | `@monaryo/sdk` 1.4.0+ `Monaryo.logLevel`; `unsupported_platform` on older versions |
 | `restorePurchases({ syncWithAppStore })` | `AppStore.sync()` first | Ignored | Ignored |
-| `showInAppMessages` | Resolves without doing anything | Play in-app messages | Resolves without doing anything |
+| `showInAppMessages` | Held-back App Store messages (16+) | Play in-app messages | Resolves without doing anything |
+| `deferStoreMessages` | Holds App Store messages back (16+) | Resolves without doing anything | Resolves without doing anything |
+| `getFlow` | MonaryoSwift `getFlow`; document as sent | `Monaryo.getFlow`; document as sent | `@monaryo/sdk` `getFlow` |
 | `onPurchaseIntent`, `purchaseIntent` | StoreKit `PurchaseIntent` (16.4+) | Never called; `unsupported_platform` | Never called; `unsupported_platform` |
 
 ## Error codes

@@ -1,6 +1,6 @@
 {
   "name": "@monaryo/sdk",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Monaryo abonelik ve hak (entitlement) yönetimi için TypeScript SDK'sı: tarayıcı istemcisi ve Node sunucu yardımcıları.",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://monaryo.com",

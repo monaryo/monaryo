@@ -609,6 +609,27 @@ namespace MonaryoSdk
         public MonaryoException Error { get; }
     }
 
+    /// <summary>
+    /// <c>GetFlowAsync</c> sonucu: yayındaki karşılama akışı (sözleşme 3.13.1). Akışı kendi Unity arayüzünüzle çizmek ya da
+    /// göstermeden önce yayında olduğunu denetlemek içindir; hazır gösterim için <c>PresentFlowAsync</c> kullanılır.
+    /// </summary>
+    public sealed class MonaryoFlow
+    {
+        internal MonaryoFlow(string id, int version, string documentJson)
+        {
+            Id = id;
+            Version = version;
+            DocumentJson = documentJson;
+        }
+
+        /// <summary>Konsoldaki kalıcı kimlik.</summary>
+        public string Id { get; }
+        /// <summary>Yayınlanmış sürüm numarası.</summary>
+        public int Version { get; }
+        /// <summary>Akış belgesi (<c>contracts/flow-v1.json</c>), sunucunun gönderdiği haliyle JSON metni.</summary>
+        public string DocumentJson { get; }
+    }
+
     /// <summary><c>PresentFlowAsync</c> seçenekleri.</summary>
     public sealed class FlowOptions
     {

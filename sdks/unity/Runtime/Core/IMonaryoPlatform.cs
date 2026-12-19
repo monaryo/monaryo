@@ -134,8 +134,14 @@ namespace MonaryoSdk
 
         Task<string> SyncPurchasesAsync();
 
-        /// <summary>Play uygulama içi iletilerini gösterir; yalnız Android köprüsünde iş yapar, diğerlerinde hemen biter.</summary>
+        /// <summary>
+        /// Android'de Play iletilerini, iOS'ta <see cref="DeferStoreMessagesAsync"/> ile bekletilen App Store iletilerini
+        /// gösterir; diğer ortamlarda hemen biter.
+        /// </summary>
         Task ShowInAppMessagesAsync();
+
+        /// <summary>iOS'ta App Store iletilerini <see cref="ShowInAppMessagesAsync"/> çağrılana kadar bekletir; diğerlerinde hemen biter.</summary>
+        Task DeferStoreMessagesAsync();
 
         /// <summary>
         /// Ertelenen App Store satın almasını tamamlar; yalnız iOS köprüsü. Saklı niyet yoksa <c>product_not_available</c>,
@@ -188,5 +194,8 @@ namespace MonaryoSdk
         /// beklemeden sürer.
         /// </summary>
         Task<string> PresentFlowAsync(string flowId, Func<Task<bool>> onRequestNotifications);
+
+        /// <summary>Yayındaki akışı indirir; <c>{ id, version, document }</c> JSON metni döndürür (sözleşme 3.13.1).</summary>
+        Task<string> GetFlowAsync(string flowId);
     }
 }

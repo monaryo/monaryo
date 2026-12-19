@@ -4,6 +4,25 @@ Monaryo Unity SDK'sındaki (`com.monaryo.unity`) önemli değişiklikler bu dosy
 Biçim [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) kurallarını izler; sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) ile numaralandırılır.
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `Monaryo.GetFlowAsync(flowId)`: yayındaki akışı `MonaryoFlow` (`Id`, `Version`, `DocumentJson`) olarak indirir (sözleşme 3.13.1); Editor, masaüstü ve WebGL'de de çalışır.
+- `Monaryo.DeferStoreMessages()`: iOS 16+'da App Store iletilerini bekletir; `ShowInAppMessages()` iOS'ta bekleyenleri gösterir.
+
+### Changed
+
+- `ShowInAppMessages()` iOS'ta artık bekletilen App Store iletilerini gösterir (önceden yalnız Android'de iş yapıyordu).
+
+### Fixed
+
+- Konsolda "tüketilebilir" türüyle tanımlanan Google Play ürünleri artık tekliflerle birlikte sunucudan gelir
+  (`consumableProducts`, sözleşme 3.4.5) ve satın almadan sonra tüketilir. Önceden yalnız `consumableProductIds` ile
+  verilen ürünler tüketiliyordu; listede olmayan ürünün ikinci alımı `ITEM_ALREADY_OWNED` ile düşüyordu.
+- Sunucunun kesin olarak reddettiği satın alma (408 ve 429 dışındaki 4xx) artık her açılışta yeniden gönderilmez; işlem cihazda
+  7 gün reddedildi olarak tutulur, sonra bir kez daha denenir. Kullanıcının ödemesi mağazada kalır.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

@@ -21,12 +21,12 @@ import kotlinx.coroutines.flow.filterNotNull
  *
  * Bu paket bir sarmalayıcıdır: iOS'ta MonaryoSwift (StoreKit 2), Android'de com.monaryo (Play Billing) SDK'sına
  * köprü kurar; ağ ve mağaza işlemlerini yerel SDK yapar. Ağ ve mağaza işlemleri askıya alınan işlevlerdir ve hata
- * durumunda [MonaryoException] fırlatır; [logLevel], [showInAppMessages], [appAccountToken] ve [obfuscatedAccountId]
- * askıya alınmaz ve hata fırlatmaz.
+ * durumunda [MonaryoException] fırlatır; [logLevel], [showInAppMessages], [deferStoreMessages], [appAccountToken] ve
+ * [obfuscatedAccountId] askıya alınmaz ve hata fırlatmaz.
  */
 public object Monaryo {
     /** Paket sürümü. */
-    public const val SDK_VERSION: String = "1.4.1"
+    public const val SDK_VERSION: String = "1.4.2"
 
     private val lock = SynchronizedObject()
     private var client: MonaryoClient? = null
@@ -252,11 +252,25 @@ public object Monaryo {
      * Android: Play'in işlemle ilgili uygulama içi iletilerini gösterir. Aboneliğin ödemesi reddedildiğinde kullanıcı,
      * ödeme yöntemini uygulamadan çıkmadan düzeltebileceği bir şerit görür; düzeltirse satın almalar yeniden bildirilir
      * ve [customerInfoFlow] güncellenir. Ana ekran öne geldiğinde (`onResume`) çağırın; Play aynı iletiyi günde en çok
-     * bir kez gösterir. Öndeki `Activity` otomatik kullanılır. Hata fırlatmaz: SDK yapılandırılmadıysa, etkin `Activity`
-     * yoksa, Test Store ya da Amazon kipinde ve iOS'ta bir şey yapmaz.
+     * bir kez gösterir. Öndeki `Activity` otomatik kullanılır.
+     *
+     * iOS: [deferStoreMessages] ile bekletilen App Store iletilerini (ödeme sorunu, fiyat artışı onayı, win-back)
+     * gösterir; bekleyen ileti yoksa bir şey yapmaz.
+     *
+     * Hata fırlatmaz: SDK yapılandırılmadıysa, etkin `Activity` ya da pencere yoksa, Test Store ya da Amazon kipinde
+     * bir şey yapmaz.
      */
     public fun showInAppMessages() {
         synchronized(lock) { client }?.showInAppMessages()
+    }
+
+    /**
+     * iOS (16+): App Store iletilerini kendiliğinden göstermek yerine [showInAppMessages] çağrılana kadar bekletir.
+     * Çağrılmazsa StoreKit iletileri uygulama öne gelince kendisi gösterir; iletinin uygunsuz bir anda (oyun, ilk
+     * kurulum) açılmasını önlemek için `configure` sonrasında bir kez çağırın. Android'de bir şey yapmaz; hata fırlatmaz.
+     */
+    public fun deferStoreMessages() {
+        synchronized(lock) { client }?.deferStoreMessages()
     }
 
     /**
@@ -416,6 +430,16 @@ public object Monaryo {
      */
     public suspend fun presentCustomerCenter(options: CustomerCenterOptions = CustomerCenterOptions()): CustomerCenterResult =
         requireClient().presentCustomerCenter(options)
+
+    /**
+     * Yayındaki karşılama akışını indirir (sözleşme 3.13.1). Önbelleğe alınmaz; akışı kendi ekranınızda çizmek ya da
+     * göstermeden önce yayında olduğunu denetlemek için kullanılır. Hazır gösterim için [presentFlow] kullanın.
+     *
+     * @param flowId Konsoldaki akış kimliği (ör. `onboarding`).
+     * @throws MonaryoException Akış yayında değilse `flow_not_found`, ağ yoksa `network_error`, kimlik geçersizse
+     * `validation_failed`, SDK yapılandırılmadıysa `not_configured`.
+     */
+    public suspend fun getFlow(flowId: String): MonaryoFlow = requireClient().getFlow(flowId)
 
     /**
      * Konsolda tasarlanan karşılama akışını (onboarding flow) tam ekran yerel modal olarak gösterir (iOS ve Android'de

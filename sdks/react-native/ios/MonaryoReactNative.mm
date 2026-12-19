@@ -198,6 +198,11 @@
   [_bridge presentFlowWithFlowId:flowId handlesNotifications:handlesNotifications resolve:resolve reject:reject];
 }
 
+- (void)getFlow:(NSString *)flowId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [_bridge getFlowWithFlowId:flowId resolve:resolve reject:reject];
+}
+
 - (void)resolveFlowNotifications:(NSString *)requestId granted:(BOOL)granted
 {
   [_bridge resolveFlowNotificationsWithRequestId:requestId granted:granted];
@@ -211,6 +216,11 @@
 - (void)showInAppMessages:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   [_bridge showInAppMessagesWithResolve:resolve reject:reject];
+}
+
+- (void)deferStoreMessages:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [_bridge deferStoreMessagesWithResolve:resolve reject:reject];
 }
 
 - (void)resolvePurchaseIntent:(NSString *)requestId decision:(NSString *)decision

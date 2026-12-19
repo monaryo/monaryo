@@ -4,6 +4,25 @@ Notable changes to the `com.monaryo:monaryo-kmp` package are recorded in this fi
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `getFlow(flowId)`: downloads the published flow as `MonaryoFlow(id, version, documentJson)` (contract 3.13.1).
+- `deferStoreMessages()`: on iOS 16+ holds App Store messages back; on iOS `showInAppMessages()` shows the pending ones. Does nothing on Android.
+
+### Changed
+
+- On iOS `showInAppMessages()` now shows the held-back App Store messages (it used to work only on Android).
+
+### Fixed
+
+- Google Play products defined as "consumable" in the console now come from the server with the offerings
+  (`consumableProducts`, contract 3.4.5) and are consumed after purchase. Previously only products passed in
+  `consumableProductIds` were consumed, and buying an unlisted product a second time failed with `ITEM_ALREADY_OWNED`.
+- A purchase the server definitively rejected (a 4xx other than 408 and 429) is no longer sent again on every launch; the device keeps it
+  as rejected for 7 days and then tries once more. The user's payment stays with the store.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

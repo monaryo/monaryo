@@ -65,6 +65,24 @@ namespace MonaryoSdk.Tests
         }
 
         [Test]
+        public async Task GetFlowDownloadsTheDocumentAsSent()
+        {
+            var managed = await Configured();
+            _transport.Requests.Clear();
+            _transport.Respond(200, "{\"flow\":{\"id\":\"onboarding\",\"version\":4,\"document\":{\"schemaVersion\":1,\"x-future\":[1,2]}}}");
+            var flow = ModelParser.ParseFlow(await managed.GetFlowAsync("onboarding"));
+            var request = _transport.Requests.Single();
+            Assert.AreEqual("GET", request.Method);
+            StringAssert.EndsWith("/sdk/v1/flows/onboarding", request.Url);
+            Assert.AreEqual(4, flow.Version);
+            StringAssert.Contains("\"x-future\":[1,2]", flow.DocumentJson);
+
+            _transport.Respond(404, "{\"status\":404,\"code\":\"flow_not_found\",\"title\":\"Not Found\",\"detail\":\"\",\"trace_id\":\"t\"}");
+            var missing = Assert.ThrowsAsync<MonaryoException>(() => managed.GetFlowAsync("missing"));
+            Assert.AreEqual(MonaryoErrorCode.FlowNotFound, missing.Code);
+        }
+
+        [Test]
         public async Task AnonymousIdIsGeneratedAndPersisted()
         {
             var first = await Configured(null);

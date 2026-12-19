@@ -327,6 +327,19 @@ export interface FlowResult {
   error: MonaryoError | null;
 }
 
+/**
+ * `getFlow` sonucu: yayındaki karşılama akışı (sözleşme 3.13.1). Akışı kendi ekranınızda çizmek ya da göstermeden önce
+ * yayında olduğunu denetlemek içindir; hazır gösterim için `presentFlow` kullanılır.
+ */
+export interface MonaryoFlow {
+  /** Konsoldaki kalıcı kimlik. */
+  id: string;
+  /** Yayınlanmış sürüm numarası. */
+  version: number;
+  /** Akış belgesi (`contracts/flow-v1.json`), sunucunun gönderdiği haliyle. */
+  document: Readonly<Record<string, unknown>>;
+}
+
 /** `presentFlow` seçenekleri. */
 export interface PresentFlowOptions {
   /**

@@ -77,7 +77,7 @@ After configuration, the same instance is available as `Monaryo.shared`.
 - **Identity:** on first launch `$anon:<uuid-v4>` is generated and kept in storage. After `logIn` the real identity is stored; every `logOut` call generates a new anonymous identity and clears the cache.
 - **Listener:** notifies only when the content changes (a difference in `requestedAt` does not count). A listener that throws does not stop the others.
 - **Log level (1.4.0):** the SDK writes to the console according to `logLevel`: `none`, `error`, `warn` (default), `info`, `debug`. The chosen level and the more important ones are written. The setting is process-wide (it also covers the built-in paywall, flow and Customer Center renderers); set it with `Monaryo.configure({ logLevel: 'debug' })` or later with `Monaryo.logLevel = 'none'`. Logs never contain `appUserId`, keys or tokens.
-- Every request sends the `Authorization: Bearer <key>`, `X-Monaryo-SDK: js/1.4.0` and `X-Monaryo-Platform: web` headers; unless verification is disabled, `X-Monaryo-Nonce` is added as well.
+- Every request sends the `Authorization: Bearer <key>`, `X-Monaryo-SDK: js/1.4.2` and `X-Monaryo-Platform: web` headers; unless verification is disabled, `X-Monaryo-Nonce` is added as well.
 
 ### Placements
 

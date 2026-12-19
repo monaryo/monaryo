@@ -213,14 +213,20 @@ namespace MonaryoSdk.Tests
         }
 
         [Test]
-        public async Task InAppMessagesReachOnlyAndroid()
+        public async Task StoreMessagesReachTheRightPlatforms()
         {
             var android = new RecordingChannel();
-            _ = new NativeBridgePlatform("android", android).ShowInAppMessagesAsync();
+            var androidPlatform = new NativeBridgePlatform("android", android);
+            _ = androidPlatform.ShowInAppMessagesAsync();
             Assert.AreEqual("showInAppMessages", android.Calls.Single().Method);
+            await androidPlatform.DeferStoreMessagesAsync();
+            Assert.AreEqual(1, android.Calls.Count, "App Store iletilerini bekletmek yalnız iOS'ta vardır");
+
             var ios = new RecordingChannel();
-            await new NativeBridgePlatform("ios", ios).ShowInAppMessagesAsync();
-            Assert.IsEmpty(ios.Calls);
+            var iosPlatform = new NativeBridgePlatform("ios", ios);
+            _ = iosPlatform.ShowInAppMessagesAsync();
+            _ = iosPlatform.DeferStoreMessagesAsync();
+            CollectionAssert.AreEqual(new[] { "showInAppMessages", "deferStoreMessages" }, ios.Calls.Select(call => call.Method).ToArray());
         }
 
         [Test]
@@ -364,6 +370,18 @@ namespace MonaryoSdk.Tests
             _platform.QuietCallError = new MonaryoException(MonaryoErrorCode.StoreError, "Play yanıt vermedi");
             Assert.DoesNotThrow(Monaryo.ShowInAppMessages);
             Assert.IsTrue(_log.Any(line => line.StartsWith("W:", StringComparison.Ordinal) && line.Contains("store_error")), "sorun yalnız günlüğe yazılır");
+        }
+
+        [Test]
+        public async Task DeferStoreMessagesNeverThrows()
+        {
+            Assert.DoesNotThrow(Monaryo.DeferStoreMessages, "yapılandırmadan önce hiçbir şey yapmaz");
+            Assert.IsEmpty(_platform.Calls);
+            await Monaryo.Configure(new MonaryoConfiguration("mpk_x"));
+            Monaryo.DeferStoreMessages();
+            Assert.Contains("deferStoreMessages", _platform.Calls);
+            _platform.QuietCallError = new MonaryoException(MonaryoErrorCode.StoreError, "StoreKit yanıt vermedi");
+            Assert.DoesNotThrow(Monaryo.DeferStoreMessages);
         }
 
         [Test]

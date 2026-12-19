@@ -122,6 +122,8 @@ export interface MonaryoNativePlugin {
     /** Yalnız web platformunda gönderilir. */
     onRequestNotifications?: () => boolean | Promise<boolean>;
   }): Promise<NativeValue<string>>;
+  /** Yayındaki akışı indirir; önbelleğe alınmaz. JSON: { id, version, document } */
+  getFlow(options: { flowId: string }): Promise<NativeValue<string>>;
   /** Yalnız iOS/Android: `flowNotificationsRequested` ile gelen isteğin sonucunu akışa iletir. */
   resolveFlowNotifications(options: { requestId: string; granted: boolean }): Promise<void>;
   /** `syncWithAppStore` yalnız iOS'ta kullanılır (önce `AppStore.sync()`). JSON: CustomerInfo */
@@ -133,8 +135,10 @@ export interface MonaryoNativePlugin {
    * `@monaryo/sdk` günlük düzeyini desteklemiyorsa `unsupported_platform` ile reddedilir.
    */
   setLogLevel(options: { level: LogLevel }): Promise<void>;
-  /** Android: Play'in uygulama içi iletilerini etkin Activity'de gösterir. iOS ve web'de bir şey yapmadan çözülür. */
+  /** Android: Play'in uygulama içi iletilerini gösterir. iOS: bekletilen App Store iletilerini gösterir. Web'de bir şey yapmaz. */
   showInAppMessages(): Promise<void>;
+  /** iOS (16+): App Store iletilerini `showInAppMessages` çağrılana kadar bekletir. Android ve web'de bir şey yapmaz. */
+  deferStoreMessages(): Promise<void>;
   /** Yalnız iOS: `purchaseIntentRequested` ile gelen isteğin kararını yerel SDK'ya iletir. */
   resolvePurchaseIntent(options: { requestId: string; decision: PurchaseIntentDecision }): Promise<void>;
   /** Yalnız iOS: ertelenen App Store satın almasını başlatır. Çıktı `purchasePackage` ile aynıdır. */

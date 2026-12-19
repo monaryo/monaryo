@@ -24,13 +24,13 @@ purchases, unlocking entitlements and listeners can be tried with the real serve
 Package Manager > **Add package from git URL…**:
 
 ```
-https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.1
+https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2
 ```
 
 or `Packages/manifest.json`:
 
 ```json
-{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.1" } }
+{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2" } }
 ```
 
 Then, in Player Settings, **iOS > Target minimum iOS Version ≥ 15.0** and **Android > Minimum API Level ≥ 24** must be
@@ -116,7 +116,8 @@ public sealed class Store : MonoBehaviour
 | `ResumeCheckoutAsync()` → `ResumeCheckoutResult` | Result of returning from a web payment; `null` if the user is not returning from one |
 | `RestorePurchasesAsync()` / `SyncPurchasesAsync()` | Sends the valid transactions on the device to Monaryo |
 | `RestorePurchasesAsync(syncWithAppStore)` (1.4.0) | Restore; when `true`, iOS calls `AppStore.sync()` first (may ask for the password) |
-| `ShowInAppMessages()` (1.4.0) | Android: Play in-app messages (e.g. a declined payment); does nothing elsewhere, never throws |
+| `ShowInAppMessages()` (1.4.0) | Android: Play in-app messages (e.g. a declined payment); iOS (1.4.2): held-back App Store messages; never throws |
+| `DeferStoreMessages()` (1.4.2) | iOS 16+: holds App Store messages back until `ShowInAppMessages()` is called; does nothing elsewhere |
 | `MonaryoConfiguration.OnPurchaseIntent`, `PurchaseIntentAsync(StorePurchaseIntent)` (1.4.0) | iOS: defer a purchase started from the App Store and complete it at a suitable moment |
 | `Monaryo.LogLevel` (1.4.0) | SDK log level: `None`, `Error`, `Warn` (default), `Info`, `Debug` |
 | `AppAccountToken(appUserId)`, `ObfuscatedAccountId(appUserId)` (1.4.0) | Store account identifiers for observer mode (pure functions) |
@@ -131,6 +132,7 @@ public sealed class Store : MonoBehaviour
 | `PresentOfferCodeRedemptionAsync(StoreOffer = null)` | Offer code: the App Store code sheet on iOS; on Android and in the Editor the offer's redemption address is opened |
 | `PresentPaywallAsync(offeringId = null)` → `PaywallResult` | Shows the paywall designed in the console as a native modal; `Purchased` / `Restored` / `Cancelled` / `Error` |
 | `SetPaywallVariablesAsync(dict)` | Values of `{{custom.name}}` in paywall texts (1.4.0) |
+| `GetFlowAsync(flowId)` → `MonaryoFlow` (1.4.2) | Downloads the published flow as `Id`, `Version`, `DocumentJson` (the document as the server sent it); also works in the Editor, on desktop and WebGL |
 | `PresentFlowAsync(flowId, FlowOptions = null)` → `FlowResult` | Shows the onboarding flow full screen; `Completed` / `Dismissed` / `Error` |
 | `PresentCustomerCenterAsync(CustomerCenterOptions = null)` → `CustomerCenterResult` | Ready-made subscription management screen; `Dismissed` / `Restored` / `Error` |
 | `event PaywallClosed`, `event CustomerCenterClosed` | Result notification on the main thread when the screen closes |
@@ -319,6 +321,14 @@ Component types the SDK does not know are skipped; the `showPaywall` action open
 Download and presentation errors are not thrown; they come back as an `Error` result, which is also raised through
 `Monaryo.FlowClosed`. An invalid id throws `validation_failed`. **There is no native UI in the Unity Editor, on desktop or on WebGL**:
 the call returns an `Error` result carrying `presentation_unavailable`. Links open in the system browser.
+
+To draw the flow with your own Unity UI or to check that it is published before showing it, download only the document (1.4.2):
+
+```csharp
+MonaryoFlow flow = await Monaryo.GetFlowAsync("onboarding"); // flow.DocumentJson: the document as the server sent it
+```
+
+`GetFlowAsync` does not cache; it throws `MonaryoException` with `flow_not_found` when the flow is not published and `network_error` without a network.
 
 ## Amazon Appstore
 
@@ -597,8 +607,13 @@ private void OnApplicationPause(bool paused)
 When a subscription payment is declined, Play shows a banner that lets the user fix their payment method without leaving the
 game; if there is nothing to show, nothing happens. If the user fixes the payment, the subscription is synced again and
 `CustomerInfoUpdated` fires. The call finds the current Activity itself and **never throws** (problems are logged). It only
-does work on Android with Google Play; on iOS, in the Editor, on desktop, on WebGL, in Test Store and Amazon mode and before
+does work on Android with Google Play; in the Editor, on desktop, on WebGL, in Test Store and Amazon mode and before
 `Configure` it does nothing. You can also call it once at startup after `Configure`.
+
+**App Store messages (iOS 16+, 1.4.2).** StoreKit itself shows billing issue, price increase consent and win-back messages when the
+app comes to the foreground. To keep a message from opening during gameplay, call `Monaryo.DeferStoreMessages()` once after
+`Configure`; messages are held back and on iOS `Monaryo.ShowInAppMessages()` shows the pending ones (the `OnApplicationPause`
+example above works on both platforms).
 
 ### Purchases started from the App Store (purchase intent)
 

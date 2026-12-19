@@ -126,6 +126,11 @@ internal object AndroidNativeBridge : NativeBridge {
             "presentPaywall" -> presentPaywall(requestId, args)
             "presentCustomerCenter" -> presentCustomerCenter(requestId, args)
             "presentFlow" -> presentFlow(requestId, args)
+            "getFlow" -> {
+                val flowId = args.string("flowId")
+                    ?: return fail(requestId, BridgeFailure(BridgeErrors.VALIDATION_FAILED, "flowId zorunludur."))
+                run(requestId) { text(BridgeJson.flow(it.getFlow(flowId))) }
+            }
             "resolveFlowNotifications" -> {
                 val flowRequestId = args.string("requestId")
                     ?: return fail(requestId, BridgeFailure(BridgeErrors.VALIDATION_FAILED, "requestId zorunludur."))

@@ -380,6 +380,30 @@ class MonaryoPlugin : Plugin() {
         call.resolve()
     }
 
+    /** Yayındaki akışı indirir (sözleşme 3.13.1): `{ id, version, document }`; belge sunucunun gönderdiği haliyle. */
+    @PluginMethod
+    fun getFlow(call: PluginCall) {
+        val flowId = call.getString("flowId")
+        if (flowId == null) {
+            reject(call, MonaryoException(MonaryoException.VALIDATION_FAILED, "flowId zorunludur."))
+            return
+        }
+        run(call) { instance ->
+            val flow = instance.getFlow(flowId)
+            JSONObject()
+                .put("id", flow.id)
+                .put("version", flow.version)
+                .put("document", JSONObject(flow.documentJson))
+                .toString()
+        }
+    }
+
+    /** App Store iletilerini bekletmek iOS'a özgüdür; Play iletileri zaten yalnız istendiğinde gösterilir. */
+    @PluginMethod
+    fun deferStoreMessages(call: PluginCall) {
+        call.resolve()
+    }
+
     /** Play'in işlemle ilgili uygulama içi iletilerini etkin Activity ile gösterir; sonucu SDK kendisi işler. */
     @PluginMethod
     fun showInAppMessages(call: PluginCall) {

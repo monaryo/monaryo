@@ -3,6 +3,7 @@ import {
   parseAppleAdsStatus,
   hasSameContent,
   parseCustomerInfo,
+  parseFlow,
   parseFlowResult,
   parseLogInResult,
   parseOfferings,
@@ -25,6 +26,7 @@ import type {
   CustomerCenterResult,
   CustomerInfoUpdateListener,
   FlowResult,
+  MonaryoFlow,
   GetOfferingsOptions,
   LogInResult,
   LogLevel,
@@ -430,6 +432,20 @@ export class MonaryoClient {
   }
 
   /**
+   * Yayındaki karşılama akışını indirir (sözleşme 3.13.1; iOS ve Android `Monaryo.getFlow`). Önbelleğe alınmaz; akışı
+   * kendi ekranınızda çizmek ya da göstermeden önce yayında olduğunu denetlemek için kullanılır. Hazır gösterim için
+   * `presentFlow` kullanın.
+   *
+   * @throws {MonaryoError} akış yayında değilse `flow_not_found`, ağ yoksa `network_error`, kimlik geçersizse
+   *   `validation_failed`; yapılandırma hatalarında `not_configured`.
+   */
+  async getFlow(flowId: string): Promise<MonaryoFlow> {
+    const id = validateFlowId(flowId);
+    const native = await this.ready();
+    return parseFlow(await this.call(() => native.getFlow(id)));
+  }
+
+  /**
    * Konsolda yayınlanan karşılama akışını indirir ve tam ekran gösterir (sözleşme 7.4; iOS `Monaryo.presentFlow`,
    * Android `Monaryo.presentFlow`). Promise akış kapandığında bir kez çözülür: `completed` ya da `dismissed`
    * (`answers` ve `lastScreenId` ile); akış indirilemez ya da açılamazsa `error` (ör. `flow_not_found`) — uygulama
@@ -499,13 +515,26 @@ export class MonaryoClient {
    * Android: Play'in işlemle ilgili uygulama içi iletilerini gösterir (ör. aboneliğin ödemesi reddedildiğinde ödeme
    * yöntemini düzeltme şeridi). Gösterilecek ileti yoksa hiçbir şey olmaz; kullanıcı ödemeyi düzeltirse abonelikler
    * yeniden bildirilir ve `CustomerInfo` dinleyicisi tetiklenir. Ana ekran öne geldiğinde çağırın; Play aynı iletiyi
-   * günde en çok bir kez gösterir. Test Store ve Amazon kipinde bir şey yapmaz. iOS'ta bir şey yapmadan çözülür.
+   * günde en çok bir kez gösterir. Test Store ve Amazon kipinde bir şey yapmaz.
    *
-   * @throws {MonaryoError} Android'de etkin Activity yoksa `presentation_unavailable`.
+   * iOS: `deferStoreMessages` ile bekletilen App Store iletilerini (ödeme sorunu, fiyat artışı onayı, win-back)
+   * gösterir; bekleyen ileti yoksa bir şey yapmadan çözülür.
+   *
+   * @throws {MonaryoError} etkin Activity ya da pencere yoksa `presentation_unavailable`.
    */
   async showInAppMessages(): Promise<void> {
     const native = await this.ready();
     await this.call(() => native.showInAppMessages());
+  }
+
+  /**
+   * iOS (16+): App Store iletilerini kendiliğinden göstermek yerine `showInAppMessages` çağrılana kadar bekletir.
+   * Çağrılmazsa StoreKit iletileri uygulama öne gelince kendisi gösterir; iletinin uygunsuz bir anda (oyun, ilk kurulum)
+   * açılmasını önlemek için `configure` sonrasında bir kez çağırın. Android'de bir şey yapmadan çözülür.
+   */
+  async deferStoreMessages(): Promise<void> {
+    const native = await this.ready();
+    await this.call(() => native.deferStoreMessages());
   }
 
   /**

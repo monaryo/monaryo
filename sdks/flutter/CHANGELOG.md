@@ -4,6 +4,18 @@ Bu paketteki önemli değişiklikler bu dosyada tutulur.
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uyar.
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `Monaryo.deferStoreMessages()` ve `Monaryo.showStoreMessages()`: iOS 16+'da App Store iletilerini (ödeme sorunu, fiyat artışı onayı, win-back) bekletir ve uygun anda gösterir. iOS dışında bir şey yapmaz.
+
+### Fixed
+
+- Konsolda "tüketilebilir" türüyle tanımlanan Google Play ürünleri artık tekliflerle birlikte sunucudan gelir
+  (`consumableProducts`, sözleşme 3.4.5) ve satın almadan sonra tüketilir. Önceden yalnız `consumableProductIds` ile
+  verilen ürünler tüketiliyordu; listede olmayan ürünün ikinci alımı `ITEM_ALREADY_OWNED` ile düşüyordu.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

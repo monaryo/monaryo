@@ -134,8 +134,15 @@ final class MonaryoKMPChannel: @unchecked Sendable {
             }
             core.setLogLevel(level, promise: promise)
         case "showInAppMessages":
-            // Play'e özgüdür; ortak kod iOS'ta göndermez. Yine de gelirse sessizce başarıyla döner.
-            promise.resolve(.none)
+            core.showStoreMessages(promise: promise)
+        case "deferStoreMessages":
+            core.deferStoreMessages(promise: promise)
+        case "getFlow":
+            guard let flowId = args.string("flowId") else {
+                promise.reject(MonaryoKMPFailure(code: "validation_failed", message: "flowId zorunludur."))
+                return
+            }
+            core.getFlow(flowId: flowId, promise: promise)
         case "purchaseIntent":
             guard let productIdentifier = args.string("productIdentifier") else {
                 promise.reject(MonaryoKMPFailure(code: "validation_failed", message: "productIdentifier zorunludur."))

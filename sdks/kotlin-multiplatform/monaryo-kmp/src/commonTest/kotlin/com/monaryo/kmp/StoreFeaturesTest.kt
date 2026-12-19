@@ -198,7 +198,7 @@ class StoreFeaturesTest {
     // Uygulama içi iletiler
 
     @Test
-    fun inAppMessagesAreForwardedOnlyOnAndroid() = runTest {
+    fun inAppMessagesAreForwardedOnBothPlatforms() = runTest {
         // Yapılandırmadan önce bir şey yapmaz, hata da fırlatmaz.
         Monaryo.showInAppMessages()
 
@@ -213,9 +213,19 @@ class StoreFeaturesTest {
         Monaryo.showInAppMessages()
         assertEquals(3, android.count("showInAppMessages"))
 
+        // Android'de App Store ertelemesinin karşılığı yoktur; köprüye gönderilmez.
+        Monaryo.deferStoreMessages()
+        assertEquals(0, android.count("deferStoreMessages"))
+
+        // iOS: erteleme köprüye gider, gösterme bekletilen App Store iletilerini açar.
         configured()
+        Monaryo.deferStoreMessages()
         Monaryo.showInAppMessages()
-        assertEquals(0, bridge.count("showInAppMessages"))
+        assertEquals(1, bridge.count("deferStoreMessages"))
+        assertEquals(1, bridge.count("showInAppMessages"))
+        bridge.responder = { FakeNativeBridge.failure("presentation_unavailable") }
+        Monaryo.showInAppMessages()
+        assertEquals(2, bridge.count("showInAppMessages"))
     }
 
     // Paywall özel değişkenleri

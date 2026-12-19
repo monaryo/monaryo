@@ -91,6 +91,10 @@ export function createFakeNative(): FakeNative {
     recordPurchase: jest.fn(async (_requestJson: string) => customerInfoJson()),
     restorePurchases: jest.fn(async (_syncWithAppStore: boolean) => customerInfoJson()),
     showInAppMessages: jest.fn(async () => undefined),
+    deferStoreMessages: jest.fn(async () => undefined),
+    getFlow: jest.fn(async (flowId: string) =>
+      JSON.stringify({ id: flowId, version: 3, document: { schemaVersion: 1, defaultLocale: 'tr', screens: [], 'x-future': true } }),
+    ),
     resolvePurchaseIntent: jest.fn((_requestId: string, _decision: string) => undefined),
     purchaseIntent: jest.fn(async (productIdentifier: string) =>
       JSON.stringify({ customerInfo: JSON.parse(customerInfoJson()), productIdentifier, transactionIdentifier: '2000000125' }),

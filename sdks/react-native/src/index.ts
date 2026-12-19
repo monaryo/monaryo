@@ -54,6 +54,7 @@ export type {
   EntitlementInfo,
   EntitlementVerificationMode,
   FlowResult,
+  MonaryoFlow,
   FlowStatus,
   GetOfferingsOptions,
   LogInResult,

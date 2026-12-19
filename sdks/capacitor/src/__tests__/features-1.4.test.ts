@@ -259,6 +259,41 @@ describe('restorePurchases({ syncWithAppStore })', () => {
   });
 });
 
+describe('getFlow', () => {
+  it('belgeyi sunucunun gönderdiği haliyle döndürür', async () => {
+    const { client, native } = await configured('ios');
+    expect(await client.getFlow('onboarding')).toEqual({
+      id: 'onboarding',
+      version: 3,
+      document: { schemaVersion: 1, defaultLocale: 'tr', screens: [], 'x-future': true },
+    });
+    expect(native.getFlow).toHaveBeenCalledWith({ flowId: 'onboarding' });
+  });
+
+  it('kimliği doğrular, hataları fırlatır, bozuk yanıtı reddeder', async () => {
+    const { client, native } = await configured('android');
+    await expectCode(client.getFlow('Bad Id'), 'validation_failed');
+    expect(native.getFlow).not.toHaveBeenCalled();
+    native.getFlow.mockRejectedValueOnce(nativeError('flow_not_found', 'Akış yayında değil.', { code: 'flow_not_found' }));
+    await expectCode(client.getFlow('onboarding'), 'flow_not_found');
+    native.getFlow.mockResolvedValueOnce({ value: JSON.stringify({ id: 'onboarding', version: 3, document: [] }) });
+    await expectCode(client.getFlow('onboarding'), 'unexpected_response');
+  });
+});
+
+describe('deferStoreMessages', () => {
+  it.each(['android', 'ios'] as const)('%s: eklentiyi çağırır ve çözülür', async (platform) => {
+    const { client, native } = await configured(platform);
+    await expect(client.deferStoreMessages()).resolves.toBeUndefined();
+    expect(native.deferStoreMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('web: karşılığı yoktur, bir şey yapmadan çözülür', async () => {
+    const web = new MonaryoWeb({ storage: new MemoryStorage() });
+    await expect(web.deferStoreMessages()).resolves.toBeUndefined();
+  });
+});
+
 describe('showInAppMessages', () => {
   it.each(['android', 'ios'] as const)('%s: eklentiyi çağırır ve çözülür', async (platform) => {
     const { client, native } = await configured(platform);

@@ -67,7 +67,7 @@ internal class ProvisionalAccess(
     private val store: KeyValueStore,
     private val clock: () -> Long,
     private val logger: Logger,
-    private val consumableProductIds: Set<String>,
+    private val isConsumable: (String) -> Boolean,
     private val deviceInfo: DeviceInfo,
     private val obfuscate: (String) -> String,
 ) {
@@ -125,7 +125,7 @@ internal class ProvisionalAccess(
         state.grants.firstOrNull { it.token == purchase.purchaseToken }?.let { return it.expiresAt > now }
         val productId = purchase.products.firstOrNull() ?: return false
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED || purchase.isAcknowledged ||
-            purchase.products.any { it in consumableProductIds } ||
+            purchase.products.any(isConsumable) ||
             purchase.accountIdentifiers?.obfuscatedAccountId != obfuscate(appUserId) ||
             purchase.purchaseToken in state.rejected
         ) {

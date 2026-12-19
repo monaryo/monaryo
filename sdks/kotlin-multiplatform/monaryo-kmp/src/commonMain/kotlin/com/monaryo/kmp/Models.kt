@@ -455,6 +455,19 @@ public sealed interface FlowResult {
     public data class Error(val error: MonaryoException) : FlowResult
 }
 
+/**
+ * [Monaryo.getFlow] sonucu: yayındaki karşılama akışı (sözleşme 3.13.1). Akışı kendi ekranınızda çizmek ya da
+ * yalnız yayında olup olmadığını denetlemek içindir; hazır tam ekran gösterim için [Monaryo.presentFlow] kullanılır.
+ */
+public data class MonaryoFlow(
+    /** Konsoldaki kalıcı kimlik. */
+    val id: String,
+    /** Yayınlanmış sürüm numarası. */
+    val version: Int,
+    /** Akış belgesi (`contracts/flow-v1.json`), sunucunun gönderdiği haliyle JSON metni. */
+    val documentJson: String,
+)
+
 /** [Monaryo.presentFlow] seçenekleri. */
 public class FlowOptions(
     /**

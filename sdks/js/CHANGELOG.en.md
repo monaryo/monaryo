@@ -4,6 +4,12 @@ Notable changes to the `@monaryo/sdk` package are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-19
+
+### Changed
+
+- Version aligned with the other SDKs at 1.4.2; the API is unchanged.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

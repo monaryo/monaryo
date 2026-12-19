@@ -386,7 +386,48 @@ final class MonaryoKMPCore: @unchecked Sendable {
         }
     }
 
+    // MARK: - App Store iletileri
+
+    /// App Store iletilerini `showStoreMessages` çağrılana kadar bekletir (iOS 16+; öncesinde ve macOS'ta bir şey yapmaz).
+    func deferStoreMessages(promise: MonaryoKMPPromise) {
+        #if os(iOS) || os(visionOS)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                Monaryo.deferStoreMessages()
+                promise.resolve(.none)
+            }
+            return
+        }
+        #endif
+        promise.resolve(.none)
+    }
+
+    /// Bekletilen App Store iletilerini gösterir. Ortak kod sonucu beklemez; pencere yoksa hata yalnız günlüğe düşer.
+    func showStoreMessages(promise: MonaryoKMPPromise) {
+        #if os(iOS) || os(visionOS)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                do {
+                    _ = try Monaryo.showStoreMessages()
+                    promise.resolve(.none)
+                } catch {
+                    promise.reject(MonaryoKMPCore.failure(from: error))
+                }
+            }
+            return
+        }
+        #endif
+        promise.resolve(.none)
+    }
+
     // MARK: - Karşılama akışı (sözleşme 7.4)
+
+    /// Yayındaki akışı indirir; sonuç `{id, version, document}` olarak döner (belge sunucunun gönderdiği haliyle).
+    func getFlow(flowId: String, promise: MonaryoKMPPromise) {
+        run(promise) { monaryo in
+            .string(try MonaryoKMPJSON.flowDocumentString(try await monaryo.getFlow(flowId)))
+        }
+    }
 
     /// Akışı indirir ve tam ekran gösterir; sonuç `{type: completed|dismissed, answers, lastScreenId}` olarak döner.
     /// İndirme ve gösterim hataları reddedilir; ortak kod bunları `FlowResult.Error` yapar. `handlesNotifications`

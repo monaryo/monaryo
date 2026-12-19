@@ -69,12 +69,16 @@ export interface Spec extends TurboModule {
    * Çıktı JSON: { status, answers, lastScreenId?, error?: { code, message } } — akış kapanınca çözülür.
    */
   presentFlow(flowId: string, handlesNotifications: boolean): Promise<string>;
+  /** Yayındaki akışı indirir; önbelleğe alınmaz. Çıktı JSON: { id, version, document } */
+  getFlow(flowId: string): Promise<string>;
   /** `onFlowNotificationsRequested` ile gelen isteğin sonucunu akışa iletir. */
   resolveFlowNotifications(requestId: string, granted: boolean): void;
   /** `syncWithAppStore` yalnız iOS'ta kullanılır (`AppStore.sync()`). JSON: CustomerInfo */
   restorePurchases(syncWithAppStore: boolean): Promise<string>;
-  /** Android: Play'in uygulama içi iletilerini etkin Activity ile gösterir. iOS'ta bir şey yapmadan çözülür. */
+  /** Android: Play'in uygulama içi iletilerini etkin Activity ile gösterir. iOS: bekletilen App Store iletilerini gösterir. */
   showInAppMessages(): Promise<void>;
+  /** iOS (16+): App Store iletilerini `showInAppMessages` çağrılana kadar bekletir. Android'de bir şey yapmadan çözülür. */
+  deferStoreMessages(): Promise<void>;
   /** `onPurchaseIntent` ile gelen isteğin kararını (`purchaseNow` | `defer`) yerel SDK'ya iletir. Yalnız iOS'ta anlamlıdır. */
   resolvePurchaseIntent(requestId: string, decision: string): void;
   /** Ertelenen App Store satın almasını başlatır (yalnız iOS). Çıktı `purchasePackage` ile aynıdır. */

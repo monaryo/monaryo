@@ -129,6 +129,17 @@ enum MonaryoKMPJSON {
     }
 
     /// Kapanan akışın sonucu: `{type: completed|dismissed, answers, lastScreenId}`.
+    /// İndirilen akış: `{id, version, document}`.
+    static func flowDocumentString(_ flow: MonaryoFlow) throws -> String {
+        struct Payload: Encodable {
+            let id: String
+            let version: Int
+            let document: JSONValue
+        }
+        let data = try JSONEncoder().encode(Payload(id: flow.id, version: flow.version, document: flow.rawDocument))
+        return String(decoding: data, as: UTF8.self)
+    }
+
     static func flowString(_ result: FlowResult) throws -> String {
         try string(from: ["type": result.status.rawValue, "answers": result.answers, "lastScreenId": result.lastScreenID])
     }

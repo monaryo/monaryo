@@ -219,9 +219,34 @@ public final class MonaryoRNBridge: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Play'in uygulama içi iletilerinin iOS karşılığı yoktur; çağrı bir şey yapmadan çözülür.
+    /// `deferStoreMessages` ile bekletilen App Store iletilerini gösterir (iOS 16+); bekleyen ileti yoksa bir şey yapmaz.
     @objc public func showInAppMessages(resolve: @escaping Resolve, reject: @escaping Reject) {
-        resolve(nil)
+        let promise = Promise(resolve: resolve, reject: reject)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                do {
+                    _ = try Monaryo.showStoreMessages()
+                    promise.resolve(nil)
+                } catch {
+                    promise.reject(error)
+                }
+            }
+        } else {
+            promise.resolve(nil)
+        }
+    }
+
+    /// App Store iletilerini `showInAppMessages` çağrılana kadar bekletir (iOS 16+; öncesinde bir şey yapmaz).
+    @objc public func deferStoreMessages(resolve: @escaping Resolve, reject: @escaping Reject) {
+        let promise = Promise(resolve: resolve, reject: reject)
+        if #available(iOS 16.0, *) {
+            Task { @MainActor in
+                Monaryo.deferStoreMessages()
+                promise.resolve(nil)
+            }
+        } else {
+            promise.resolve(nil)
+        }
     }
 
     // MARK: - App Store'dan başlatılan satın alma
@@ -326,6 +351,13 @@ public final class MonaryoRNBridge: NSObject, @unchecked Sendable {
             // Akış izin beklenirken kapandıysa yanıtsız kalan istek bırakılır.
             state.flowNotifications.cancelAll()
             return try BridgeJSON.string(from: object)
+        }
+    }
+
+    /// Yayındaki akışı indirir; `{ id, version, document }` JSON'uyla çözülür (belge sunucunun gönderdiği haliyle).
+    @objc public func getFlow(flowId: String, resolve: @escaping Resolve, reject: @escaping Reject) {
+        run(resolve, reject) { monaryo in
+            try BridgeJSON.flowDocumentString(try await monaryo.getFlow(flowId))
         }
     }
 
@@ -727,6 +759,16 @@ enum BridgeJSON {
     /// Sözleşme alan adlarıyla kodlanan modeli (cüzdan yanıtları) metne çevirir.
     static func contractString<T: Encodable>(_ value: T) throws -> String {
         String(decoding: try encoder.encode(value), as: UTF8.self)
+    }
+
+    /// İndirilen akış: `{ id, version, document }`.
+    static func flowDocumentString(_ flow: MonaryoFlow) throws -> String {
+        struct Payload: Encodable {
+            let id: String
+            let version: Int
+            let document: JSONValue
+        }
+        return try contractString(Payload(id: flow.id, version: flow.version, document: flow.rawDocument))
     }
 
     /// JS'ten gelen cüzdan geçmişi süzgeçleri; verilmeyen alan `nil` olur.

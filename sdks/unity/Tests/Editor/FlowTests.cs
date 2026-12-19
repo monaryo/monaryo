@@ -69,6 +69,21 @@ namespace MonaryoSdk.Tests
         private static string Value(string json) => "{\"value\":" + Json.Serialize(json) + "}";
 
         [Test]
+        public async Task GetFlowSendsIdAndReturnsTheDocument()
+        {
+            var channel = new RecordingChannel();
+            var platform = new NativeBridgePlatform("ios", channel);
+            var flow = platform.GetFlowAsync("onboarding");
+            Assert.AreEqual("getFlow", channel.Calls[0].Method);
+            Assert.AreEqual("{\"flowId\":\"onboarding\"}", channel.Calls[0].ArgsJson);
+            platform.HandleResult(channel.Calls[0].RequestId, true, Value("{\"id\":\"onboarding\",\"version\":2,\"document\":{\"a\":1}}"));
+            var parsed = ModelParser.ParseFlow(await flow);
+            Assert.AreEqual("onboarding", parsed.Id);
+            Assert.AreEqual(2, parsed.Version);
+            Assert.AreEqual("{\"a\":1}", parsed.DocumentJson);
+        }
+
+        [Test]
         public async Task PresentFlowSendsIdAndReturnsResultJson()
         {
             var channel = new RecordingChannel();
@@ -205,6 +220,32 @@ namespace MonaryoSdk.Tests
             _platform.PendingFlow = null;
             _platform.FlowResultJson = "{\"type\":\"baska\"}";
             Assert.AreEqual(MonaryoErrorCode.UnexpectedResponse, (await Monaryo.PresentFlowAsync("onboarding")).Error.Code);
+        }
+
+        [Test]
+        public async Task GetFlowReturnsTheDocumentAndThrowsErrors()
+        {
+            var notConfigured = Assert.ThrowsAsync<MonaryoException>(() => Monaryo.GetFlowAsync("onboarding"));
+            Assert.AreEqual(MonaryoErrorCode.NotConfigured, notConfigured.Code);
+
+            await Monaryo.Configure(new MonaryoConfiguration("mpk_x"));
+            var flow = await Monaryo.GetFlowAsync("onboarding");
+            Assert.AreEqual("onboarding", flow.Id);
+            Assert.AreEqual(3, flow.Version);
+            StringAssert.Contains("\"x-future\":true", flow.DocumentJson, "bilinmeyen alanlar korunur");
+            Assert.Contains("getFlow:onboarding", _platform.Calls);
+
+            var invalid = Assert.ThrowsAsync<MonaryoException>(() => Monaryo.GetFlowAsync("Bad Id"));
+            Assert.AreEqual(MonaryoErrorCode.ValidationFailed, invalid.Code);
+
+            _platform.FlowError = new MonaryoException(MonaryoErrorCode.FlowNotFound, "Akış yayında değil.");
+            var missing = Assert.ThrowsAsync<MonaryoException>(() => Monaryo.GetFlowAsync("onboarding"));
+            Assert.AreEqual(MonaryoErrorCode.FlowNotFound, missing.Code);
+
+            _platform.FlowError = null;
+            _platform.FlowJson = "{\"id\":\"onboarding\",\"version\":0,\"document\":{}}";
+            var broken = Assert.ThrowsAsync<MonaryoException>(() => Monaryo.GetFlowAsync("onboarding"));
+            Assert.AreEqual(MonaryoErrorCode.UnexpectedResponse, broken.Code);
         }
 
         [Test]

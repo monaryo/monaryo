@@ -9,6 +9,7 @@ import com.monaryo.kmp.CustomerInfo
 import com.monaryo.kmp.EntitlementVerificationMode
 import com.monaryo.kmp.FlowOptions
 import com.monaryo.kmp.FlowResult
+import com.monaryo.kmp.MonaryoFlow
 import com.monaryo.kmp.LogInResult
 import com.monaryo.kmp.LogLevel
 import com.monaryo.kmp.MonaryoErrorCode
@@ -250,8 +251,14 @@ internal class MonaryoClient(bridge: NativeBridge, private val onCustomerInfoCha
      * Play'in işlemle ilgili uygulama içi iletilerini gösterir. Yalnız Android köprüsüne iletilir; iOS'ta bir şey yapmaz.
      * Yapılandırma bitmediyse ya da etkin `Activity` yoksa yerel köprü çağrıyı sessizce yok sayar.
      */
+    /** Android'de Play iletilerini, iOS'ta [deferStoreMessages] ile bekletilen App Store iletilerini gösterir. */
     fun showInAppMessages() {
-        if (platformName == ANDROID) channel.post("showInAppMessages")
+        channel.post("showInAppMessages")
+    }
+
+    /** iOS'ta App Store iletilerini [showInAppMessages] çağrılana kadar bekletir; Android'de karşılığı yoktur. */
+    fun deferStoreMessages() {
+        if (platformName == IOS) channel.post("deferStoreMessages")
     }
 
     // Yerel paywall ve Customer Center
@@ -305,6 +312,13 @@ internal class MonaryoClient(bridge: NativeBridge, private val onCustomerInfoCha
     }
 
     // Karşılama akışı (sözleşme 7.4)
+
+    /** Yayındaki akışı indirir; önbelleğe alınmaz (sözleşme 3.13.1). */
+    suspend fun getFlow(flowId: String): MonaryoFlow {
+        Validation.flowId(flowId)
+        ready()
+        return ModelParser.parseFlow(callForString("getFlow") { put("flowId", flowId) })
+    }
 
     /**
      * Akışı gösterir ve kapandığında sonucu döndürür. İndirme ve gösterim hataları fırlatılmaz, [FlowResult.Error]

@@ -323,6 +323,14 @@ namespace MonaryoSdk
 
         // MARK: - Karşılama akışı (sözleşme 7.4)
 
+        /// <summary>Yayındaki akışı indirir; önbelleğe alınmaz (sözleşme 3.13.1). Hatalar istisna olarak fırlatılır.</summary>
+        public async Task<MonaryoFlow> GetFlowAsync(string flowId)
+        {
+            Validation.FlowId(flowId);
+            await ReadyAsync();
+            return ModelParser.ParseFlow(await Guard(_platform.GetFlowAsync(flowId)));
+        }
+
         /// <summary>
         /// Akışı gösterir ve kapandığında sonucu döndürür. İndirme ve gösterim hataları fırlatılmaz,
         /// <see cref="FlowResultType.Error"/> sonucu olur (yalnız geçersiz kimlik ve yapılandırma eksikliği fırlatılır).
@@ -394,10 +402,16 @@ namespace MonaryoSdk
 
         // MARK: - Uygulama içi iletiler ve günlük
 
-        /// <summary>Play uygulama içi iletilerini gösterir. Sonuç beklenmez ve hiçbir hata çağırana ulaşmaz.</summary>
+        /// <summary>Mağaza iletilerini gösterir. Sonuç beklenmez ve hiçbir hata çağırana ulaşmaz.</summary>
         public void ShowInAppMessages()
         {
             _ = Quietly(() => _platform.ShowInAppMessagesAsync(), "Uygulama içi iletiler gösterilemedi");
+        }
+
+        /// <summary>iOS'ta App Store iletilerini bekletir. Sonuç beklenmez ve hiçbir hata çağırana ulaşmaz.</summary>
+        public void DeferStoreMessages()
+        {
+            _ = Quietly(() => _platform.DeferStoreMessagesAsync(), "App Store iletileri bekletilemedi");
         }
 
         /// <summary>Günlük düzeyi değişikliğini yapılandırma bittikten sonra platforma iletir; yapılandırılmadıysa bir şey yapmaz.</summary>

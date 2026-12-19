@@ -75,6 +75,8 @@ export interface FakePlugin {
   restorePurchases: jest.Mock<Promise<NativeValue<string>>, [{ syncWithAppStore: boolean }]>;
   setLogLevel: jest.Mock<Promise<void>, [{ level: string }]>;
   showInAppMessages: jest.Mock<Promise<void>, []>;
+  deferStoreMessages: jest.Mock<Promise<void>, []>;
+  getFlow: jest.Mock<Promise<NativeValue<string>>, [{ flowId: string }]>;
   resolvePurchaseIntent: jest.Mock<Promise<void>, [{ requestId: string; decision: string }]>;
   purchaseIntent: jest.Mock<Promise<NativeValue<string>>, [{ productIdentifier: string }]>;
   syncPurchases: jest.Mock<Promise<NativeValue<string>>, []>;
@@ -164,6 +166,10 @@ export function createFakePlugin(): FakePlugin {
     restorePurchases: jest.fn(async (_options: { syncWithAppStore: boolean }) => value(customerInfoJson())),
     setLogLevel: jest.fn(async (_options: { level: string }) => undefined),
     showInAppMessages: jest.fn(async () => undefined),
+    deferStoreMessages: jest.fn(async () => undefined),
+    getFlow: jest.fn(async ({ flowId }: { flowId: string }) => ({
+      value: JSON.stringify({ id: flowId, version: 3, document: { schemaVersion: 1, defaultLocale: 'tr', screens: [], 'x-future': true } }),
+    })),
     resolvePurchaseIntent: jest.fn(async (_options: { requestId: string; decision: string }) => undefined),
     purchaseIntent: jest.fn(async ({ productIdentifier }: { productIdentifier: string }) =>
       value(JSON.stringify({ customerInfo: JSON.parse(customerInfoJson()), productIdentifier, transactionIdentifier: '2000000125' })),

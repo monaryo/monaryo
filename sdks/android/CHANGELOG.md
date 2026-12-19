@@ -4,6 +4,20 @@ Monaryo Android SDK'sındaki (`com.monaryo:monaryo-android`) tüm önemli deği�
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarını, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarını izler.
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `MonaryoFlow.documentJson`: akış belgesi sunucunun gönderdiği haliyle JSON metni; tanınmayan alanlar korunur.
+
+### Fixed
+
+- Konsolda "tüketilebilir" türüyle tanımlanan Google Play ürünleri artık tekliflerle birlikte sunucudan gelir
+  (`consumableProducts`, sözleşme 3.4.5) ve satın almadan sonra tüketilir. Önceden yalnız `consumableProductIds` ile
+  verilen ürünler tüketiliyordu; listede olmayan ürünün ikinci alımı `ITEM_ALREADY_OWNED` ile düşüyordu.
+- Sunucunun kesin olarak reddettiği satın alma (408 ve 429 dışındaki 4xx) artık her açılışta yeniden gönderilmez; işlem cihazda
+  7 gün reddedildi olarak tutulur, sonra bir kez daha denenir. Kullanıcının ödemesi mağazada kalır.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

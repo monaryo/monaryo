@@ -278,6 +278,14 @@ namespace MonaryoSdk
         public static event Action<FlowResult> FlowClosed;
 
         /// <summary>
+        /// Yayındaki karşılama akışını indirir (sözleşme 3.13.1). Önbelleğe alınmaz; akışı kendi Unity arayüzünüzle çizmek
+        /// ya da göstermeden önce yayında olduğunu denetlemek için kullanılır. Editor, masaüstü ve WebGL'de de çalışır.
+        /// Akış yayında değilse <c>flow_not_found</c>, ağ yoksa <c>network_error</c> koduyla <see cref="MonaryoException"/> fırlatır.
+        /// </summary>
+        /// <param name="flowId">Konsoldaki akış kimliği (ör. <c>onboarding</c>).</param>
+        public static Task<MonaryoFlow> GetFlowAsync(string flowId) => Client(true).GetFlowAsync(flowId);
+
+        /// <summary>
         /// Konsolda tasarlanan karşılama akışını (onboarding flow) tam ekran yerel modal olarak gösterir (iOS ve Android'de
         /// yerel SDK'nın <c>presentFlow</c> çağrısı) ve kapandığında sonucu döndürür (sözleşme 7.4). Ekran ve yanıt
         /// olaylarını yerel SDK gönderir; öznitelik anahtarı tanımlı soruların yanıtları sunucuda abone özniteliğine yazılır.
@@ -306,11 +314,19 @@ namespace MonaryoSdk
         public static Task<CustomerInfo> RestorePurchasesAsync(bool syncWithAppStore) => Client(true).RestorePurchasesAsync(syncWithAppStore);
 
         /// <summary>
-        /// Google Play'in uygulama içi iletilerini (ör. reddedilen ödemeyi düzeltme çağrısı) etkin ekranın üstünde gösterir;
-        /// uygulama öne geldiğinde çağrılır. Hiçbir zaman hata fırlatmaz. Yalnız Android'de iş yapar; iOS, Editor, masaüstü
-        /// ve WebGL'de ve yapılandırmadan önce hiçbir şey yapmaz.
+        /// Mağaza iletilerini gösterir; uygulama öne geldiğinde çağrılır. Android'de Google Play'in uygulama içi iletilerini
+        /// (ör. reddedilen ödemeyi düzeltme çağrısı), iOS'ta <see cref="DeferStoreMessages"/> ile bekletilen App Store
+        /// iletilerini (ödeme sorunu, fiyat artışı onayı, win-back) gösterir. Hiçbir zaman hata fırlatmaz; Editor,
+        /// masaüstü ve WebGL'de ve yapılandırmadan önce hiçbir şey yapmaz.
         /// </summary>
         public static void ShowInAppMessages() => Client(false)?.ShowInAppMessages();
+
+        /// <summary>
+        /// iOS (16+): App Store iletilerini kendiliğinden göstermek yerine <see cref="ShowInAppMessages"/> çağrılana kadar
+        /// bekletir. Çağrılmazsa StoreKit iletileri uygulama öne gelince kendisi gösterir; iletinin oyun sırasında açılmasını
+        /// önlemek için <c>Configure</c> sonrasında bir kez çağırın. Hiçbir zaman hata fırlatmaz; iOS dışında hiçbir şey yapmaz.
+        /// </summary>
+        public static void DeferStoreMessages() => Client(false)?.DeferStoreMessages();
 
         /// <summary>
         /// <see cref="MonaryoConfiguration.OnPurchaseIntent"/> ile gelen, ertelenmiş App Store satın almasını tamamlar (iOS).

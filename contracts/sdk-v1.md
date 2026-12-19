@@ -12,7 +12,7 @@ Backend (`services/api`, alan `purchases`) ve tüm SDK'lar bu belgeye birebir uy
   - **Gizli anahtar** `msk_` ile başlar. Yalnız sunucuda kullanılır; mobil/web SDK'ları `msk_` ile başlatılmayı reddeder.
   - Anahtar uygulamayı (application) ve ortamı (`sandbox` / `production`) belirler; istemci ayrıca ortam göndermez.
 - SDK'lar her istekte şu başlıkları gönderir:
-  - `X-Monaryo-SDK: <dil>/<sürüm>`. Örnek: `swift/1.4.1`, `kotlin/1.4.1`, `flutter/1.4.1`, `js/1.4.1`, `unity/1.4.1`.
+  - `X-Monaryo-SDK: <dil>/<sürüm>`. Örnek: `swift/1.4.2`, `kotlin/1.4.2`, `flutter/1.4.2`, `js/1.4.2`, `unity/1.4.2`.
     React Native, Capacitor ve Kotlin Multiplatform yerel katmanda Swift/Kotlin SDK'sının başlığını gönderir.
   - `X-Monaryo-Platform: ios | android | web | macos | windows | linux | server`. Masaüstü istemci kendi işletim sistemini
     bildirir. Sunucu bilinmeyen değeri hata vermeden boş sayar.
@@ -371,6 +371,21 @@ Sunucuya ulaşılamazken yapılan satın almanın cihazda hangi hakkı açacağ�
   erişimi 3 günden kısaysa gelir.
 - Google'da `productId`, temel plan olmadan ürün kimliğidir.
 - Yanıt 3.7'deki gibi imzalıdır. SDK eşlemeyi yalnız imzası doğrulanan yanıttan saklar; yeni doğrulanmış yanıtta alan yoksa eşleme silinir.
+
+#### 3.4.5 Tüketilebilir ürünler (`consumableProducts`)
+
+Uygulamanın arşivlenmemiş Google Play tüketilebilir ürünlerini listeler. Geriye uyumlu ek alandır; eski SDK'lar yok sayar.
+
+```json
+"consumableProducts": { "google": ["coins_100", "coins_500"] }
+```
+
+- Google Play'de tüketilmeyen tek seferlik ürün ikinci kez satın alınamaz (`ITEM_ALREADY_OWNED`). Android SDK'ları, satın alma
+  Monaryo'ya bildirildikten sonra bu listedeki ürünü tüketir. Uygulamanın verdiği `consumableProductIds` listesiyle birleştirilir.
+- App Store'da tüketilebilir ürünü StoreKit bitirir; Amazon'da tür makbuzdan okunur. Bu yüzden yalnız `google` gelir.
+  Böyle ürün yoksa alan gelmez.
+- SDK listeyi imzası doğrulanan ya da doğrulaması kapalı yanıttan saklar; doğrulaması başarısız yanıttaki liste kullanılmaz.
+  Yeni yanıtta alan yoksa liste silinir.
 
 ### 3.5 `POST /sdk/v1/subscribers/{appUserId}/attributes`
 
@@ -1541,7 +1556,7 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
   aboneliği yönet (Apple `showManageSubscriptions`, Google Play abonelik sayfası, yoksa `managementUrl`), satın
   alımları geri yükle, iade iste (iOS yerel ekranında Apple satın alımlarında her zaman, StoreKit `beginRefundRequest`; Android, Flutter ve web'de
   yalnız konsolda iade akışı açıksa), destekle iletişim (yapılandırılan e-posta → `mailto`, konu satırında `appUserId`; ya da URL).
-  Metinler SDK içinde `tr` ve `en`'dir; `strings` ile geçersiz kılınabilir.
+  Metinler SDK içinde 30 dildedir (1.4.1; daha önce `tr` ve `en`); SDK'da olmayan dil İngilizceye düşer, `strings` ile geçersiz kılınabilir.
 
 - İptal ve iade akışı (1.4.0, 3.14): "Aboneliği iptal et" ve "İade iste" konsolda ilgili akış açıksa görünür; "Aboneliği
   yönet" değişmez. Ekran açılınca ayar arka planda okunur; 3 saniyede okunamazsa ya da hata olursa ekran eskisi gibi kalır ve akış
@@ -1557,7 +1572,10 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 - Mağaza iletileri (1.4.0): Play'in uygulama içi iletileri (ör. alınamayan ödeme) Android, React Native, Capacitor, Unity ve Kotlin
   Multiplatform'da `showInAppMessages()` ile gösterilir; `in_app_purchase_android` bu API'yi sunmadığından Flutter'da yoktur. iOS'ta
   StoreKit ödeme sorunu, fiyat artışı onayı ve win-back iletilerini uygulama öne gelince kendisi gösterir. Swift'te
-  `Monaryo.deferStoreMessages()` iletileri bekletir, `Monaryo.showStoreMessages(_:)` uygun anda gösterir (iOS 16+).
+  `Monaryo.deferStoreMessages()` iletileri bekletir, `Monaryo.showStoreMessages(_:)` uygun anda gösterir (iOS 16+). 1.4.2'den beri
+  bekletme bütün iOS SDK'larındadır: Flutter `Monaryo.deferStoreMessages()` / `Monaryo.showStoreMessages()`; React Native, Capacitor,
+  Unity ve Kotlin Multiplatform'da `deferStoreMessages()` iletileri bekletir, iOS'ta `showInAppMessages()` bekleyenleri gösterir.
+  Android'de ve web'de `deferStoreMessages()` bir şey yapmaz.
 
 - Amazon Appstore (yalnız Android tabanlı SDK'lar): varsayılan mağaza Google Play'dir; Amazon, `configure` içinde açıkça seçilir ve Amazon Appstore
   SDK'sı uygulamaya isteğe bağlı eklenir (`com.monaryo:monaryo-android-amazon`, `monaryo_flutter_amazon` ya da `monaryoAmazon=true`). Teklif,
@@ -1568,14 +1586,14 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 
 | SDK | Sürüm | Paket | Platform alt sınırı | Sözleşme özellikleri |
 |---|---|---|---|---|
-| Swift | 1.4.1 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin (Android) | 1.4.1 | `com.monaryo:monaryo-android`; isteğe bağlı `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Flutter | 1.4.1 | `monaryo_flutter`; isteğe bağlı `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: web ve masaüstü), 7.1–7.2 (iade Apple'ın web sayfasında; Apple promosyon iOS 17.4+), 7.4, 7.5–7.6 |
-| TypeScript (web + Node) | 1.4.1 | `@monaryo/sdk` | Node ≥18 (imza doğrulama ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| React Native | 1.4.1 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); Swift 1.4.1 + Kotlin 1.4.1 aynası | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Capacitor | 1.4.1 | `@monaryo/capacitor` | Capacitor 9+; Swift 1.4.1 + Kotlin 1.4.1 aynası + `@monaryo/sdk` 1.4.1 (web) | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: yalnız web), 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin Multiplatform | 1.4.1 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; Swift 1.4.1 + Kotlin 1.4.1 yerel SDK'ları üzerinde | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Unity | 1.4.1 | `com.monaryo.unity` | Unity 6000.3; Swift 1.4.1 + Kotlin 1.4.1 aynası; Editor/masaüstü/WebGL C# | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: WebGL, masaüstü, Editor), 7.1–7.2 (Editor'de hazır ekran yok), 7.4, 7.5–7.6 |
+| Swift | 1.4.2 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin (Android) | 1.4.2 | `com.monaryo:monaryo-android`; isteğe bağlı `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Flutter | 1.4.2 | `monaryo_flutter`; isteğe bağlı `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: web ve masaüstü), 7.1–7.2 (iade Apple'ın web sayfasında; Apple promosyon iOS 17.4+), 7.4, 7.5–7.6 |
+| TypeScript (web + Node) | 1.4.2 | `@monaryo/sdk` | Node ≥18 (imza doğrulama ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| React Native | 1.4.2 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); Swift 1.4.2 + Kotlin 1.4.2 aynası | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Capacitor | 1.4.2 | `@monaryo/capacitor` | Capacitor 9+; Swift 1.4.2 + Kotlin 1.4.2 aynası + `@monaryo/sdk` 1.4.2 (web) | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: yalnız web), 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin Multiplatform | 1.4.2 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; Swift 1.4.2 + Kotlin 1.4.2 yerel SDK'ları üzerinde | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Unity | 1.4.2 | `com.monaryo.unity` | Unity 6000.3; Swift 1.4.2 + Kotlin 1.4.2 aynası; Editor/masaüstü/WebGL C# | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: WebGL, masaüstü, Editor), 7.1–7.2 (Editor'de hazır ekran yok), 7.4, 7.5–7.6 |
 
 1.0.0 SDK'ları 1.1 sunucusuyla çalışmaya devam eder: imza başlıklarını ve yeni uçları yok sayarlar.
 1.1.0 SDK'ları 1.2 sunucusuyla, 1.2.0 SDK'ları da yerleşimleri tanımayan sunucuyla çalışır: yeni alanlar isteğe bağlıdır.
@@ -1583,8 +1601,8 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 1.4.0 öncesi SDK'lara yeni paywall bileşenleri uyarlanmış olarak gider (3.4.1).
 1.3.0 SDK'ları 1.4 sunucusuyla değişmeden çalışır; satın alma denemesi olayları (3.6.1), müşteri merkezi akışı (3.14),
 hata nedenleri (7.5) ve hesap kimlikleri (7.6) 1.4.0 ile eklenir. 1.4.0 öncesi SDK'lar deneme olayı göndermediği için ödeme sağlığı raporunda görünmez.
-Geçici hak (3.4.4, 7.7), Apple Ads kaynağı (3.15) ve web satın almasını bağlama (3.16) 1.4.0'dan sonraki ilk SDK sürümüyle gelir. 1.3.0 ve 1.4.0 SDK'ları aynı
-sunucuyla değişmeden çalışır: yeni alanı yok sayarlar.
+Geçici hak (3.4.4, 7.7), Apple Ads kaynağı (3.15) ve web satın almasını bağlama (3.16) 1.4.0 ile eklenir; 1.3.0 SDK'ları aynı
+sunucuyla değişmeden çalışır: yeni alanı yok sayarlar. 1.4.1 yalnız hazır ekran ve hata metinlerini 30 dile genişletir; API ve sözleşme değişmez. 1.4.2 sarmalayıcılara `getFlow` ve iOS mağaza iletisi bekletmesini (`deferStoreMessages`) ekler; Swift ve Kotlin ham akış belgesini de verir. Sözleşme değişmez.
 
 Ek olarak sunucu SDK'sı (TypeScript, Node):
 - `MonaryoServer(secretKey).getSubscriber(appUserId)`.
@@ -1596,7 +1614,9 @@ Ek olarak sunucu SDK'sı (TypeScript, Node):
 ### 7.4 Karşılama akışları (1.3.0)
 
 - `getFlow(flowId)`: 3.13.1'i çağırır. Önbelleğe alınmaz; ağ yoksa ya da akış yayında değilse hata verir (`flow_not_found`). Uygulama bu
-  durumda kendi ilk ekranıyla sürer.
+  durumda kendi ilk ekranıyla sürer. Sarmalayıcılarda (1.4.2) sonuç `{ id, version, document }` olur ve belge sunucunun gönderdiği
+  haliyle taşınır (Unity'de `DocumentJson` metni); hata istisna olarak döner. Yerel SDK'lar da ham belgeyi verir: Swift
+  `MonaryoFlow.rawDocument`, Kotlin `MonaryoFlow.documentJson`.
 - `presentFlow(flowId, options)`: akışı indirir, tam ekran açar ve kapanınca bir kez sonuç döndürür.
   - Sonuç: `status` (`completed` | `dismissed`), `answers` (soru kimliği → seçenek kimlikleri), `lastScreenId`. İndirme ya da çizim hatası yerel
     SDK'larda istisna, sarmalayıcılarda (React Native, Capacitor, Unity, Kotlin Multiplatform) `status: error` ve hata kodudur.

@@ -5,14 +5,15 @@
 // (UnityFramework) ve Gradle (MonaryoBridge.androidlib) kaynakları paketin içinde bulmalıdır. Tek doğruluk
 // kaynağı sdks/swift ve sdks/android olarak kalır; buradaki aynalar değiştirilmeden kopyalanır ve pakette
 // yayımlanır. Unity'nin ürettiği .meta dosyaları korunur (GUID'ler değişmez); kaynakta artık olmayan
-// dosyalar .meta'larıyla birlikte silinir. `--check` aynaların kaynakla birebir aynı olduğunu SHA-256
+// dosyalar .meta'larıyla birlikte silinir. .androidlib dışındaki aynada yeni dosya ve klasörlerin .meta'sı
+// burada üretilir: git adresinden kurulan paket salt okunurdur ve .meta'sı olmayan dosyayı Unity yok sayar. `--check` aynaların kaynakla birebir aynı olduğunu SHA-256
 // özetiyle doğrular; fark varsa sıfır olmayan çıkış koduyla biter.
 //
 // Android'de Kotlin kaynaklarının yanında SDK'nın kaynak dosyaları (res: modal sunum teması) ve manifesti
 // (MonaryoPresentationActivity, INTERNET izni) da aynalanır; .androidlib modülü bunları vendor/ altından derler.
 //
 // Kullanım: node "Tools~/sync-native-sources.mjs" [--check]
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,7 @@ const MIRRORS = [
     source: join(sdksRoot, 'swift', 'Sources', 'MonaryoSwift'),
     target: join(packageRoot, 'Plugins', 'iOS', 'MonaryoSwift'),
     extensions: ['.swift', '.xcprivacy'],
+    unityMeta: true,
   },
   {
     name: 'com.monaryo (Kotlin)',
@@ -127,6 +129,33 @@ function prune(mirror, keep) {
   if (existsSync(mirror.target)) walk(mirror.target);
 }
 
+/** Aynadaki her dosya ve klasör için .meta yolunu döndürür (ayna kökü hariç; kökün .meta'sı depodadır). */
+function metaPaths(mirror, files) {
+  const paths = new Set();
+  for (const file of files) {
+    paths.add(join(mirror.target, `${file}.meta`));
+    let folder = dirname(file);
+    while (folder !== '.' && folder !== '') {
+      paths.add(join(mirror.target, `${folder}.meta`));
+      folder = dirname(folder);
+    }
+  }
+  return [...paths].sort();
+}
+
+/** Eksik .meta dosyalarını Unity'nin varsayılan biçimiyle ve rastgele bir GUID ile yazar; var olanlara dokunmaz. */
+function writeMissingMeta(mirror, files) {
+  let created = 0;
+  for (const path of metaPaths(mirror, files)) {
+    if (existsSync(path)) continue;
+    const guid = randomBytes(16).toString('hex');
+    const folder = statSync(path.slice(0, -'.meta'.length)).isDirectory();
+    writeFileSync(path, folder ? `fileFormatVersion: 2\nguid: ${guid}\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n` : `fileFormatVersion: 2\nguid: ${guid}`);
+    created += 1;
+  }
+  if (created > 0) console.log(`[monaryo] ${mirror.name}: ${created} .meta dosyası üretildi.`);
+}
+
 function sync(mirror) {
   const files = listFiles(mirror.source, mirror.extensions, mirror.topLevelOnly);
   if (files.length === 0) throw new Error(`${mirror.name}: kaynakta dosya bulunamadı (${mirror.source})`);
@@ -137,6 +166,7 @@ function sync(mirror) {
     mkdirSync(dirname(destination), { recursive: true });
     cpSync(join(mirror.source, file), destination);
   }
+  if (mirror.unityMeta) writeMissingMeta(mirror, files);
   const manifest = { source: relative(packageRoot, mirror.source), files: files.length, sha256: digest(mirror.source, files) };
   writeFileSync(mirror.manifestPath ?? join(mirror.target, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`[monaryo] ${mirror.name}: ${files.length} dosya aynalandı.`);
@@ -148,6 +178,10 @@ function check(mirror) {
   const targetFiles = listFiles(mirror.target, mirror.extensions);
   if (JSON.stringify(sourceFiles) !== JSON.stringify(targetFiles)) return `${mirror.name}: dosya listesi kaynakla aynı değil.`;
   if (digest(mirror.source, sourceFiles) !== digest(mirror.target, targetFiles)) return `${mirror.name}: dosya içerikleri kaynakla aynı değil.`;
+  if (mirror.unityMeta) {
+    const missing = metaPaths(mirror, sourceFiles).filter((path) => !existsSync(path));
+    if (missing.length > 0) return `${mirror.name}: .meta dosyası eksik: ${missing.map((path) => relative(packageRoot, path)).join(', ')}`;
+  }
   return null;
 }
 

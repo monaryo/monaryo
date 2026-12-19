@@ -4,6 +4,20 @@ All notable changes to the Monaryo Android SDK (`com.monaryo:monaryo-android`) a
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-19
+
+### Added
+
+- `MonaryoFlow.documentJson`: the flow document as the server sent it, as JSON text; unknown fields are kept.
+
+### Fixed
+
+- Google Play products defined as "consumable" in the console now come from the server with the offerings
+  (`consumableProducts`, contract 3.4.5) and are consumed after purchase. Previously only products passed in
+  `consumableProductIds` were consumed, and buying an unlisted product a second time failed with `ITEM_ALREADY_OWNED`.
+- A purchase the server definitively rejected (a 4xx other than 408 and 429) is no longer sent again on every launch; the device keeps it
+  as rejected for 7 days and then tries once more. The user's payment stays with the store.
+
 ## [1.4.1] - 2026-12-19
 
 ### Added

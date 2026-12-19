@@ -18,7 +18,7 @@ Make sure the `google()` and `mavenCentral()` repositories are declared in `sett
 
 ```kotlin
 dependencies {
-    implementation("com.monaryo:monaryo-android:1.4.1")
+    implementation("com.monaryo:monaryo-android:1.4.2")
 }
 ```
 
@@ -268,6 +268,7 @@ Monaryo.shared.presentFlow(
 // To draw it inside a Jetpack Compose tree:
 val flow = Monaryo.shared.getFlow("onboarding")
 Flow(flow = flow, onFinish = { result -> onboarded = true })
+// 1.4.2: flow.documentJson gives the document as the server sent it, as JSON text, for your own view.
 ```
 
 The SDK sends the screen and answer events (`flow_viewed`, `flow_screen_viewed`, `flow_answer`, `flow_completed`, `flow_dismissed`).
@@ -499,7 +500,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.**
 1. Add the optional artifact to the app module:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.1")
+   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
    ```
 2. Download `AppstoreAuthenticationKey.pem` (Amazon Developer Console > My Apps > app > Additional information > **View public key**) and put it in `app/src/main/assets/`. Without the file Amazon does not start purchases and logcat shows `DATA_AUTH_KEY_LOAD_FAILURE`.
 3. In the Monaryo console add the Amazon SKUs as products, link them to packages (the term SKU for subscriptions) and enter the shared key: `docs/amazon-appstore.md`.

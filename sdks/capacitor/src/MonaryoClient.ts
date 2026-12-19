@@ -12,6 +12,7 @@ import {
   parseAppleAdsStatus,
   hasSameContent,
   parseCustomerInfo,
+  parseFlow,
   parseFlowResult,
   parseLogInResult,
   parseOfferings,
@@ -32,6 +33,7 @@ import type {
   CustomerInfo,
   CustomerInfoUpdateListener,
   FlowResult,
+  MonaryoFlow,
   GetOfferingsOptions,
   GetOffersOptions,
   LogInResult,
@@ -460,15 +462,31 @@ export class MonaryoClient {
    * Android: Play'in işlemle ilgili uygulama içi iletilerini gösterir (ör. aboneliğin ödemesi reddedildiğinde ödeme
    * yöntemini düzeltme şeridi). Gösterilecek ileti yoksa hiçbir şey olmaz; kullanıcı ödemeyi düzeltirse abonelikler
    * yeniden bildirilir ve `CustomerInfo` dinleyicisi tetiklenir. Ana ekran öne geldiğinde çağırın; Play aynı iletiyi
-   * günde en çok bir kez gösterir. Test Store ve Amazon kipinde bir şey yapmaz. iOS'ta ve web'de karşılığı yoktur:
-   * çağrı bir şey yapmadan çözülür.
+   * günde en çok bir kez gösterir. Test Store ve Amazon kipinde bir şey yapmaz.
    *
-   * @throws {MonaryoError} Android'de etkin Activity yoksa `presentation_unavailable`.
+   * iOS: `deferStoreMessages` ile bekletilen App Store iletilerini (ödeme sorunu, fiyat artışı onayı, win-back)
+   * gösterir; bekleyen ileti yoksa bir şey yapmadan çözülür. Web'de karşılığı yoktur.
+   *
+   * @throws {MonaryoError} etkin Activity ya da pencere yoksa `presentation_unavailable`.
    */
   async showInAppMessages(): Promise<void> {
     const plugin = await this.ready();
     try {
       await plugin.showInAppMessages();
+    } catch (error) {
+      throw fromNativeError(error);
+    }
+  }
+
+  /**
+   * iOS (16+): App Store iletilerini kendiliğinden göstermek yerine `showInAppMessages` çağrılana kadar bekletir.
+   * Çağrılmazsa StoreKit iletileri uygulama öne gelince kendisi gösterir; iletinin uygunsuz bir anda (oyun, ilk kurulum)
+   * açılmasını önlemek için `configure` sonrasında bir kez çağırın. Android'de ve web'de bir şey yapmadan çözülür.
+   */
+  async deferStoreMessages(): Promise<void> {
+    const plugin = await this.ready();
+    try {
+      await plugin.deferStoreMessages();
     } catch (error) {
       throw fromNativeError(error);
     }
@@ -593,6 +611,20 @@ export class MonaryoClient {
     const placement = validatePlacement(options?.placement, 'presentPaywall');
     const plugin = await this.ready();
     return this.acceptPresentation(parsePresentationResult(await this.value(plugin.presentPaywall({ offeringId, placement, ...(this.platform === 'web' && options?.web ? { web: options.web } : {}) }))));
+  }
+
+  /**
+   * Yayındaki karşılama akışını indirir (sözleşme 3.13.1): iOS'ta MonaryoSwift, Android'de `Monaryo.getFlow`, web'de
+   * `@monaryo/sdk` `getFlow`. Önbelleğe alınmaz; akışı kendi ekranınızda çizmek ya da göstermeden önce yayında olduğunu
+   * denetlemek için kullanılır. Hazır gösterim için `presentFlow` kullanın.
+   *
+   * @throws {MonaryoError} akış yayında değilse `flow_not_found`, ağ yoksa `network_error`, kimlik geçersizse
+   *   `validation_failed`; yapılandırma hatalarında `not_configured`.
+   */
+  async getFlow(flowId: string): Promise<MonaryoFlow> {
+    const id = validateFlowId(flowId);
+    const plugin = await this.ready();
+    return parseFlow(await this.value(plugin.getFlow({ flowId: id })));
   }
 
   /**

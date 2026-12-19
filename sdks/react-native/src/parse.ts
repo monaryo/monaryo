@@ -5,6 +5,7 @@ import type {
   EntitlementInfo,
   FlowResult,
   LogInResult,
+  MonaryoFlow,
   NonSubscriptionTransaction,
   OfferKind,
   Offering,
@@ -376,6 +377,16 @@ export function parsePurchaseIntentEvent(json: unknown): { requestId: string; in
 }
 
 const FLOW_STATUSES: ReadonlySet<string> = new Set(['completed', 'dismissed', 'error']);
+
+/** `getFlow` yanıtı: `{ id, version, document }`; belge olduğu gibi taşınır. */
+export function parseFlow(json: unknown): MonaryoFlow {
+  return decode(json, 'MonaryoFlow', (value) => {
+    const raw = object(value, 'flow');
+    const version = number(raw.version, 'flow.version');
+    if (!Number.isInteger(version) || version < 1) fail('flow.version', 'pozitif tamsayı');
+    return { id: string(raw.id, 'flow.id'), version, document: object(raw.document, 'flow.document') };
+  });
+}
 
 export function parseFlowResult(json: unknown): FlowResult {
   return decode(json, 'FlowResult', (value) => {

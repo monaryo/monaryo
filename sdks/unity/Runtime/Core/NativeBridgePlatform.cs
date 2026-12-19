@@ -274,10 +274,16 @@ namespace MonaryoSdk
             return ExpectString(await CallAsync("syncPurchases", null), "syncPurchases");
         }
 
-        /// <summary>Play uygulama içi iletileri yalnız Android'de vardır; iOS köprüsü çağrılmaz.</summary>
+        /// <summary>Android'de Play iletilerini, iOS'ta bekletilen App Store iletilerini gösterir.</summary>
         public Task ShowInAppMessagesAsync()
         {
-            return Name == "android" ? CallAsync("showInAppMessages", null) : Task.CompletedTask;
+            return CallAsync("showInAppMessages", null);
+        }
+
+        /// <summary>App Store iletilerini bekletmek yalnız iOS'ta vardır; Android köprüsü çağrılmaz.</summary>
+        public Task DeferStoreMessagesAsync()
+        {
+            return Name == "ios" ? CallAsync("deferStoreMessages", null) : Task.CompletedTask;
         }
 
         public async Task<string> PurchaseIntentAsync(string productIdentifier)
@@ -381,6 +387,11 @@ namespace MonaryoSdk
         {
             return ExpectString(await CallAsync("presentCustomerCenter", new Dictionary<string, object> { { "options", Json.Parse(optionsJson) } }),
                 "presentCustomerCenter");
+        }
+
+        public async Task<string> GetFlowAsync(string flowId)
+        {
+            return ExpectString(await CallAsync("getFlow", new Dictionary<string, object> { { "flowId", flowId } }), "getFlow");
         }
 
         public async Task<string> PresentFlowAsync(string flowId, Func<Task<bool>> onRequestNotifications)

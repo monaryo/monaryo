@@ -193,6 +193,37 @@ describe('restorePurchases({ syncWithAppStore })', () => {
   });
 });
 
+describe('getFlow', () => {
+  it('belgeyi sunucunun gönderdiği haliyle döndürür', async () => {
+    const { client, native } = await configured('ios');
+    const flow = await client.getFlow('onboarding');
+    expect(flow).toEqual({
+      id: 'onboarding',
+      version: 3,
+      document: { schemaVersion: 1, defaultLocale: 'tr', screens: [], 'x-future': true },
+    });
+    expect(native.getFlow).toHaveBeenCalledWith('onboarding');
+  });
+
+  it('kimliği doğrular, hataları fırlatır, bozuk yanıtı reddeder', async () => {
+    const { client, native } = await configured('android');
+    await expectCode(client.getFlow('Bad Id'), 'validation_failed');
+    expect(native.getFlow).not.toHaveBeenCalled();
+    native.getFlow.mockRejectedValueOnce(nativeError('flow_not_found', 'Akış yayında değil.', { code: 'flow_not_found' }));
+    await expectCode(client.getFlow('onboarding'), 'flow_not_found');
+    native.getFlow.mockResolvedValueOnce(JSON.stringify({ id: 'onboarding', version: 3, document: [] }));
+    await expectCode(client.getFlow('onboarding'), 'unexpected_response');
+  });
+});
+
+describe('deferStoreMessages', () => {
+  it.each(['android', 'ios'] as const)('%s: yerel katmanı çağırır ve çözülür', async (platform) => {
+    const { client, native } = await configured(platform);
+    await expect(client.deferStoreMessages()).resolves.toBeUndefined();
+    expect(native.deferStoreMessages).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('showInAppMessages', () => {
   it.each(['android', 'ios'] as const)('%s: yerel katmanı çağırır ve çözülür', async (platform) => {
     const { client, native } = await configured(platform);

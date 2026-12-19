@@ -6,6 +6,7 @@ import com.monaryo.kmp.CustomerInfo
 import com.monaryo.kmp.EntitlementInfo
 import com.monaryo.kmp.FlowResult
 import com.monaryo.kmp.LogInResult
+import com.monaryo.kmp.MonaryoFlow
 import com.monaryo.kmp.MonaryoErrorCode
 import com.monaryo.kmp.MonaryoException
 import com.monaryo.kmp.NonSubscriptionTransaction
@@ -174,6 +175,14 @@ internal object ModelParser {
     }
 
     /** Köprünün akış sonucunu (`{ type, answers, lastScreenId?, error? }`) çözer. */
+    /** `{id, version, document}`; belge nesne olarak doğrulanır ve metin olarak taşınır. */
+    fun parseFlow(json: String): MonaryoFlow = decode(json, "MonaryoFlow") { value ->
+        val raw = obj(value, "flow")
+        val version = long(raw["version"], "flow.version")
+        if (version !in 1..Int.MAX_VALUE) throw fail("flow.version", "pozitif tamsayı")
+        MonaryoFlow(string(raw["id"], "flow.id"), version.toInt(), obj(raw["document"], "flow.document").toString())
+    }
+
     fun parseFlowResult(json: String): FlowResult = decode(json, "FlowResult") { value ->
         val raw = obj(value, "flow")
         when (string(raw["type"], "flow.type")) {

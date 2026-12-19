@@ -171,6 +171,22 @@ namespace MonaryoSdk.Tests
             return QuietCallError == null ? Task.CompletedTask : Task.FromException(QuietCallError);
         }
 
+        public Task DeferStoreMessagesAsync()
+        {
+            Calls.Add("deferStoreMessages");
+            return QuietCallError == null ? Task.CompletedTask : Task.FromException(QuietCallError);
+        }
+
+        /// <summary><c>GetFlowAsync</c> yanıtı; <see cref="FlowError"/> verilirse çağrı bu hatayla biter.</summary>
+        public string FlowJson { get; set; } = "{\"id\":\"onboarding\",\"version\":3,\"document\":{\"schemaVersion\":1,\"x-future\":true}}";
+        public Exception FlowError { get; set; }
+
+        public Task<string> GetFlowAsync(string flowId)
+        {
+            Calls.Add("getFlow:" + flowId);
+            return FlowError == null ? Task.FromResult(FlowJson) : Task.FromException<string>(FlowError);
+        }
+
         public Task<string> PurchaseIntentAsync(string productIdentifier)
         {
             Calls.Add("purchaseIntent:" + productIdentifier);

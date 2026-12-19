@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.monaryo"
-version = "1.4.1"
+version = "1.4.2"
 
 android {
     namespace = "com.monaryo.amazon"
@@ -66,7 +66,7 @@ dependencies {
     testImplementation("org.json:json:20240303")
 }
 
-// Maven koordinatı: com.monaryo:monaryo-android-amazon:1.4.1. Yerel paket: ./gradlew :monaryo-amazon:publishToMavenLocal
+// Maven koordinatı: com.monaryo:monaryo-android-amazon:1.4.2. Yerel paket: ./gradlew :monaryo-amazon:publishToMavenLocal
 // Yayın adımları: docs/sdk-release.md
 /** Maven Central'ın istediği ortak POM alanları. */
 fun MavenPom.monaryoMetadata() {

@@ -5,6 +5,7 @@ import { MonaryoClient } from '../MonaryoClient';
 import type { MonaryoConfiguration } from '../types';
 import { MonaryoWeb, toMonaryoError } from '../web';
 import customerInfoFixture from './fixtures/customerInfo.json';
+import flowExample from '../../../../contracts/examples/flow-v1.example.json';
 
 const API_KEY = 'mpk_ornek_test_anahtari'; // örnek anahtar; gerçek değil
 
@@ -197,6 +198,26 @@ describe('MonaryoWeb (@monaryo/sdk ile)', () => {
     await client.getCustomerInfo({ forceRefresh: true });
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0]?.[0]).toMatchObject({ appUserId: 'user_42' });
+  });
+
+  it('getFlow akışı @monaryo/sdk ile indirir; yayında değilse flow_not_found verir', async () => {
+    // Sözleşmedeki örnek belge; her test kendi kopyasını kullanır.
+    const document = JSON.parse(JSON.stringify(flowExample)) as Record<string, unknown>;
+    const { client, api } = await setup((call) => {
+      const url = new URL(call.url);
+      if (call.method === 'GET' && url.pathname === '/sdk/v1/flows/onboarding') return json(200, { flow: { id: 'onboarding', version: 3, document } });
+      if (call.method === 'GET' && url.pathname === '/sdk/v1/flows/missing') {
+        return json(404, { status: 404, code: 'flow_not_found', title: 'Not Found', detail: 'Akış yayında değil.', trace_id: 't-flow' });
+      }
+      return defaultHandler(call);
+    }, 'user_42');
+    const flow = await client.getFlow('onboarding');
+    expect(flow.id).toBe('onboarding');
+    expect(flow.version).toBe(3);
+    expect(flow.document.defaultLocale).toBe(document.defaultLocale);
+    expect(Array.isArray(flow.document.screens)).toBe(true);
+    expect(api.calls.at(-1)?.url).toBe('http://localhost:8080/sdk/v1/flows/onboarding');
+    await expect(client.getFlow('missing')).rejects.toMatchObject({ code: 'flow_not_found', status: 404 });
   });
 
   it('yapılandırılmadan çağrılırsa not_configured verir', async () => {
