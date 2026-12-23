@@ -16,6 +16,7 @@
     "errorMessage": "Verifique sua conexão e tente novamente.",
     "retry": "Tentar novamente",
     "close": "Fechar",
+    "surveySkip": "Pular",
     "ok": "OK",
     "statusActive": "Ativa",
     "statusGracePeriod": "Problema no pagamento (período de carência)",

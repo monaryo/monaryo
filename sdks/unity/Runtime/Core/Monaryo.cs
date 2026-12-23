@@ -379,6 +379,24 @@ namespace MonaryoSdk
         public static Task<CustomerInfo> RedeemWebPurchaseAsync(string codeOrUrl) => Client(true).RedeemWebPurchaseAsync(codeOrUrl);
 
         /// <summary>
+        /// Paketin bu cihazda uygulamadan web ödemesiyle satılabileceğini söyler (sözleşme 3.11.7): paketin web ürünü var,
+        /// konsolda uygulamadan web ödemesi açık ve mağaza ülkesi seçilen ülkeler arasında. "Web ile satın al" düğmesini
+        /// yalnız <c>true</c> iken gösterin.
+        /// </summary>
+        public static Task<bool> IsWebPurchaseAvailableAsync(Package package) => Client(true).IsWebPurchaseAvailableAsync(package);
+
+        /// <summary>
+        /// Paketi mağaza yerine ödeme sağlayıcınızın sayfasında satar; mağaza komisyonu ödenmez (sözleşme 3.11.7). Sayfa
+        /// uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel
+        /// <see cref="CustomerInfo"/> döner. Kullanıcı ödemeden kapatırsa <c>purchase_cancelled</c>; ayar kapalıysa
+        /// <c>web_checkout_not_allowed</c>; mağaza ülkesi seçilmemişse <c>web_checkout_country_not_allowed</c>.
+        /// <paramref name="couponCode"/> (1.5.0) konsolda tanımlı kupon kodudur; boşluklar kırpılır, boşsa gönderilmez.
+        /// Uygulanamayan kupon ödeme sayfasını açmaz ve <c>coupon_…</c> kodlu <see cref="MonaryoException"/> fırlatılır.
+        /// </summary>
+        public static Task<CustomerInfo> PurchaseOnWebAsync(Package package, string couponCode = null) =>
+            Client(true).PurchaseOnWebAsync(package, couponCode);
+
+        /// <summary>
         /// Geçerli kullanıcının sanal para bakiyelerini sunucudan okur (sözleşme 3.10.1). Eski bakiye yanıltıcı olacağından
         /// önbelleğe alınmaz. Satın almadan sonra bakiyeyi yenilemek için satın alma sonucunda ya da
         /// <see cref="CustomerInfoUpdated"/> bildiriminde yeniden çağırın.

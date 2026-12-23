@@ -140,6 +140,30 @@ The hooks wait in the `isLoading: true` state without raising an error until `co
 update themselves when `CustomerInfo` changes. `refresh()` bypasses the cache. There is also a
 `useOffers(productId?)` hook for offers.
 
+## In-app web checkout (1.5.0)
+
+Sell a package through your own payment provider (Stripe, Paddle, iyzico) instead of the store and skip the store commission.
+In the console turn on **Web payments → Settings → In-app web checkout** and pick the countries (an empty list means every
+country).
+
+```ts
+if (await Monaryo.isWebPurchaseAvailable(pkg)) {
+  // Show the "Buy on the web" button
+  const info = await Monaryo.purchaseOnWeb(pkg);
+  // With a coupon (1.5.0): await Monaryo.purchaseOnWeb(pkg, 'SUMMER25');
+}
+```
+
+- `couponCode` (1.5.0) is optional: a coupon code defined in the console; whitespace is trimmed and an empty code is not sent. A coupon
+  that cannot be applied opens no payment page and fails with a `coupon_…` code (e.g. `coupon_invalid`, `coupon_expired`,
+  `coupon_not_applicable`).
+
+- The page opens inside the app (Safari view on iOS, Custom Tab on Android); once paid the up-to-date `CustomerInfo` is returned.
+- Closed without paying: `purchase_cancelled`; setting off: `web_checkout_not_allowed`; storefront country not selected:
+  `web_checkout_country_not_allowed`; the provider did not complete the payment: `checkout_failed`.
+- Store rules differ by country (for example the App Store allows external links in the US). Choosing where to offer it is your
+  responsibility.
+
 ## Web purchase link (redemption code)
 
 A buyer who pays through a purchase link without an identity sees a single-use code and a button that opens your app on the payment result
@@ -227,7 +251,9 @@ Only one screen can be open at a time; a second call is rejected with `presentat
 As of 1.4.0 the cancel and refund flow turned on in the console (Purchase Setup → Customer center) also works on this screen: reason survey, a fitting offer, the store's screen. No extra code is needed.
 
 Countdown, video, carousel, plan tabs, conditional visibility and exit offer (1.4.0) are set up in the console; the app needs no code.
-If the exit offer is shown, the result is returned when the second screen closes. If your texts use `{{custom.name}}`, provide the
+If the exit offer is shown, the result is returned when the second screen closes. The exit survey (1.5.0) is also set up in the
+console: if the document has an `exitSurvey`, the native paywall asks "why?" in a bottom sheet when closed without a purchase and sends
+the `paywall_survey_response` event; the result is returned once when the survey closes. If your texts use `{{custom.name}}`, provide the
 values before showing the paywall; the document's default text is used for the others. Values are plain text (at most 200
 characters), kept in memory only, never sent to the server, and cleared by `logOut`:
 

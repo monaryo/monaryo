@@ -128,8 +128,54 @@ public open class MonaryoException(
         /** Web satın alması başka bir kullanıcıya bağlanmış. */
         public const val REDEMPTION_CODE_USED: String = "redemption_code_used"
 
+        // Web ödemesi kupon hataları (sözleşme bölüm 1 ve 3.11.2, 1.5.0); kupon uygulanamazsa ödeme oturumu açılmaz.
+        /** Kupon yok ya da kapalı. */
+        public const val COUPON_INVALID: String = "coupon_invalid"
+
+        /** Kupon geçerlilik aralığının dışında. */
+        public const val COUPON_EXPIRED: String = "coupon_expired"
+
+        /** Kuponun toplam kullanım sınırı doldu. */
+        public const val COUPON_LIMIT_REACHED: String = "coupon_limit_reached"
+
+        /** Kuponun kişi başı kullanım sınırı doldu. */
+        public const val COUPON_CUSTOMER_LIMIT: String = "coupon_customer_limit"
+
+        /** Kupon bu ürüne uygulanamaz. */
+        public const val COUPON_NOT_APPLICABLE: String = "coupon_not_applicable"
+
+        /** Kuponun para birimi ürününkiyle uyuşmuyor. */
+        public const val COUPON_CURRENCY_MISMATCH: String = "coupon_currency_mismatch"
+
+        /** Kuponun indirim tutarı ürün fiyatını aşıyor. */
+        public const val COUPON_AMOUNT_TOO_HIGH: String = "coupon_amount_too_high"
+
+        /** Ödeme sağlayıcısı bu üründe indirimi desteklemiyor (ör. iyzico aboneliği). */
+        public const val COUPON_PROVIDER_UNSUPPORTED: String = "coupon_provider_unsupported"
+
+        /** Çok dönemli indirim bu planda uygulanamaz (Stripe yalnız aylık ve yıllık planda uygular). */
+        public const val COUPON_DURATION_UNSUPPORTED: String = "coupon_duration_unsupported"
+
+        /** Denemeli planda yalnız sürekli indirim kabul edilir. */
+        public const val COUPON_TRIAL_UNSUPPORTED: String = "coupon_trial_unsupported"
+
+        /** Stripe anahtarının kupon yazma izni yok (409). */
+        public const val COUPON_PROVIDER_PERMISSION: String = "coupon_provider_permission"
+
         // İstemci kodları.
         public const val PURCHASE_CANCELLED: String = "purchase_cancelled"
+
+        /** Paketin web ürünü yok (sözleşme 3.11.6). */
+        public const val STORE_NOT_AVAILABLE: String = "store_not_available"
+
+        /** Web ödemesi sağlayıcıda tamamlanmadı (kart reddi, 3-D Secure; sözleşme 3.11.5). */
+        public const val CHECKOUT_FAILED: String = "checkout_failed"
+
+        /** Uygulamadan web ödemesi bu uygulamada kapalı (sözleşme 3.11.7). */
+        public const val WEB_CHECKOUT_NOT_ALLOWED: String = "web_checkout_not_allowed"
+
+        /** Uygulamadan web ödemesi bu mağaza ülkesinde kapalı (sözleşme 3.11.7). */
+        public const val WEB_CHECKOUT_COUNTRY_NOT_ALLOWED: String = "web_checkout_country_not_allowed"
         public const val PURCHASE_PENDING: String = "purchase_pending"
         public const val NETWORK_ERROR: String = "network_error"
         public const val INVALID_RESPONSE: String = "invalid_response"

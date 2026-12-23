@@ -16,6 +16,7 @@
     "errorMessage": "연결을 확인하고 다시 시도해 주세요.",
     "retry": "다시 시도",
     "close": "닫기",
+    "surveySkip": "건너뛰기",
     "ok": "확인",
     "statusActive": "활성",
     "statusGracePeriod": "결제 문제(유예 기간)",

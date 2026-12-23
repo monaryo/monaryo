@@ -458,6 +458,34 @@ class MonaryoPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun purchaseOnWeb(call: PluginCall) {
+        val offeringIdentifier = call.getString("offeringIdentifier")
+        val packageIdentifier = call.getString("packageIdentifier")
+        if (offeringIdentifier == null || packageIdentifier == null) {
+            reject(call, MonaryoException(MonaryoException.PRODUCT_NOT_AVAILABLE, "offeringIdentifier ve packageIdentifier zorunludur."))
+            return
+        }
+        val couponCode = call.getString("couponCode")
+        run(call) { instance ->
+            val pkg = findPackage(instance, offeringIdentifier, packageIdentifier)
+            val currentActivity = activity
+                ?: throw MonaryoException(MonaryoException.STORE_PROBLEM, "Web ödemesi için etkin bir Activity yok.")
+            BridgeJson.customerInfo(instance.purchaseOnWeb(currentActivity, pkg, couponCode)).toString()
+        }
+    }
+
+    @PluginMethod
+    fun isWebPurchaseAvailable(call: PluginCall) {
+        val offeringIdentifier = call.getString("offeringIdentifier")
+        val packageIdentifier = call.getString("packageIdentifier")
+        if (offeringIdentifier == null || packageIdentifier == null) {
+            reject(call, MonaryoException(MonaryoException.PRODUCT_NOT_AVAILABLE, "offeringIdentifier ve packageIdentifier zorunludur."))
+            return
+        }
+        run(call) { instance -> instance.isWebPurchaseAvailable(findPackage(instance, offeringIdentifier, packageIdentifier)) }
+    }
+
+    @PluginMethod
     fun getWallet(call: PluginCall) {
         run(call) { BridgeJson.wallet(it.getWallet()).toString() }
     }

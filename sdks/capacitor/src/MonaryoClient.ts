@@ -763,6 +763,37 @@ export class MonaryoClient {
     return info;
   }
 
+  // MARK: - Uygulamadan web ödemesi (sözleşme 3.11.7)
+
+  /**
+   * Paketin bu cihazda uygulamadan web ödemesiyle satılabileceğini söyler: paketin web ürünü var, konsolda uygulamadan
+   * web ödemesi açık ve mağaza ülkesi seçilen ülkeler arasında. "Web ile satın al" düğmesini yalnız `true` iken gösterin.
+   */
+  async isWebPurchaseAvailable(pkg: Package): Promise<boolean> {
+    const plugin = await this.ready();
+    return this.value(plugin.isWebPurchaseAvailable({ offeringIdentifier: pkg.offeringIdentifier, packageIdentifier: pkg.identifier }));
+  }
+
+  /**
+   * Paketi mağaza yerine ödeme sağlayıcınızın sayfasında satar; mağaza komisyonu ödenmez. Sayfa uygulama içinde açılır
+   * (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner. Kullanıcı ödemeden
+   * kapatırsa `purchase_cancelled`. Hangi ülkelerde sunulacağını konsolda siz seçersiniz.
+   *
+   * `couponCode` (1.5.0) konsolda tanımlı kupon kodudur; boşluklar kırpılır, boşsa gönderilmez. Uygulanamayan kupon ödeme
+   * sayfasını açmaz ve `coupon_…` kodlu `MonaryoError` (ör. `coupon_invalid`, `coupon_expired`) döner. Web'de istek
+   * `@monaryo/sdk` web ödemesiyle yapılır.
+   */
+  async purchaseOnWeb(pkg: Package, couponCode?: string): Promise<CustomerInfo> {
+    const plugin = await this.ready();
+    const info = parseCustomerInfo(
+      await this.value(
+        plugin.purchaseOnWeb({ offeringIdentifier: pkg.offeringIdentifier, packageIdentifier: pkg.identifier, couponCode: couponCode ?? null }),
+      ),
+    );
+    this.accept(info);
+    return info;
+  }
+
   // MARK: - Oyun cüzdanı (sözleşme 3.10)
 
   /**

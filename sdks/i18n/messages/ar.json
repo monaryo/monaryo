@@ -16,6 +16,7 @@
     "errorMessage": "تحقّق من اتصالك وحاول مرة أخرى.",
     "retry": "إعادة المحاولة",
     "close": "إغلاق",
+    "surveySkip": "تخطٍّ",
     "ok": "حسنًا",
     "statusActive": "نشط",
     "statusGracePeriod": "مشكلة في الدفع (فترة سماح)",

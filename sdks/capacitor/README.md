@@ -18,7 +18,7 @@ Değişiklik geçmişi: [CHANGELOG.md](./CHANGELOG.md).
 | iOS | 16.0+ (Capacitor 9 alt sınırı; StoreKit 2). Swift Package Manager ve CocoaPods |
 | Android | minSdk 26, compileSdk 37 (Capacitor 9 varsayılanları), Java 21, AGP 9.4.1 |
 | Play Billing | 8.3.0, kotlinx-coroutines 1.9.0, Jetpack Compose BOM 2025.06.01 (yerel paywall), activity-compose 1.8.2 (modal sunum), Tink 1.24.0 (Ed25519) |
-| Web | `@monaryo/sdk` ^1.4.2 (eş bağımlılık) |
+| Web | `@monaryo/sdk` ^1.5.0 (eş bağımlılık) |
 
 ## Kurulum
 
@@ -94,6 +94,27 @@ Satın alma sırası: mağaza satın alması → Monaryo doğrulaması (`POST /s
 tamamlanması (Apple'da `Transaction.finish()` yalnız Monaryo `200` döndükten sonra). Paket yalnız
 `getOfferings()` sonucundan gelir; yerel taraf paketi kendi listesinden yeniden bulur, JS'ten ürün kimliği ya da
 fiyat kabul edilmez. Aynı anda ikinci satın alma `purchase_in_progress` ile reddedilir.
+
+## Uygulamadan web ödemesi (1.5.0)
+
+Paketi mağaza yerine kendi ödeme sağlayıcınızda (Stripe, Paddle, iyzico) satarak mağaza komisyonunu ödemezsiniz. Konsolda
+**Web ödemeleri → Ayarlar → Uygulamadan web ödemesi**'ni açın ve sunulacak ülkeleri seçin (boş liste: her ülke).
+
+```ts
+if (await Monaryo.isWebPurchaseAvailable(pkg)) {
+  // "Web ile satın al" düğmesini gösterin
+  const info = await Monaryo.purchaseOnWeb(pkg);
+  // Kuponla (1.5.0): await Monaryo.purchaseOnWeb(pkg, 'YAZ25');
+}
+```
+
+- `couponCode` (1.5.0) isteğe bağlıdır: konsolda tanımlı kupon kodu; boşluklar kırpılır, boşsa gönderilmez. Uygulanamayan kupon ödeme sayfasını
+  açmaz ve `coupon_…` kodlu hata döner (ör. `coupon_invalid`, `coupon_expired`, `coupon_not_applicable`). Web'de `@monaryo/sdk` web ödemesi kullanılır.
+- Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner.
+- Ödemeden kapatılırsa `purchase_cancelled`; ayar kapalıysa `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse
+  `web_checkout_country_not_allowed`; sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+- Mağaza kuralları ülkeye göre değişir (ör. ABD'de App Store dış bağlantıya izin verir). Hangi ülkelerde sunacağınız sizin
+  sorumluluğunuzdadır.
 
 ## Web satın alma bağlantısı (kullanma kodu)
 
@@ -406,6 +427,7 @@ await Monaryo.purchasePackage(pkg, { web: { checkout: 'popup', buyer: { email: '
 - Dönüş adreslerinin kökeni konsoldaki izinli listede olmalıdır. Dönüş adresine gelinmesi ödeme kanıtı değildir; sonuç
   sunucudan okunur. Yarım kalan ya da ağ hatası alan ödeme yinelenince yeni oturum açılmaz.
 - iyzico alıcı bilgisi ister; eksikler `buyer_required` hatasının `fields` alanındadır.
+- Kupon (1.5.0): `purchasePackage(pkg, { web: { couponCode: 'YAZ25' } })`; uygulanamayan kupon `coupon_…` kodlu hata verir.
 - `presentCustomerCenter({ getWebManagementUrl })` web aboneliğinin yönetim adresini sunucunuzdan alır. Adres yalnız gizli
   anahtarla oluşturulur (`@monaryo/sdk/server` `createManagementSession`); **gizli anahtarı (`msk_`) uygulamaya koymayın**.
 
@@ -445,7 +467,9 @@ const center = await Monaryo.presentCustomerCenter({ supportEmail: 'destek@ornek
   açık/koyu tema ve erişilebilirlik yerel SDK'lardan gelir. `supportUrl` yalnız `https` olabilir.
 
 Geri sayım, video, karusel, plan sekmeleri, koşullu görünürlük ve çıkış teklifi (1.4.0) konsolda ayarlanır; uygulamada kod gerekmez.
-Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini
+Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Çıkış anketi (1.5.0) de konsolda ayarlanır: belgede `exitSurvey` varsa
+yerel paywall (iOS, Android) ve web'deki DOM paywall'u satın almadan kapatılınca "neden?" sorusunu sorar ve `paywall_survey_response`
+olayını gönderir; sonuç anket kapanınca bir kez döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini
 paywall'u göstermeden önce verin; verilmeyende belgenin varsayılan metni yazılır. Değerler düz metindir (en çok 200 karakter),
 yalnız bellekte tutulur, sunucuya gönderilmez ve `logOut` ile silinir:
 

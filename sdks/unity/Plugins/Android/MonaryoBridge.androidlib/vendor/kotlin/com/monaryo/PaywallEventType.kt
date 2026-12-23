@@ -12,7 +12,10 @@ public enum class PaywallEventType(
     PAYWALL_CLOSE("paywall_close"),
 
     /** CTA ile satın alma akışı başladı; `packageId` zorunludur. */
-    PURCHASE_STARTED("purchase_started");
+    PURCHASE_STARTED("purchase_started"),
+
+    /** Çıkış anketinde bir seçenek seçildi (1.5.0); `surveyOption` zorunludur. */
+    PAYWALL_SURVEY_RESPONSE("paywall_survey_response");
 
     internal companion object {
         fun fromValue(value: String?): PaywallEventType? = entries.firstOrNull { it.value == value }

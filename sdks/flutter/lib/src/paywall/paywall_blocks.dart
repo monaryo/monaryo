@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../models/offerings.dart';
 import '../models/paywall_document.dart';
 import 'paywall_sdk_strings.dart';
 import 'product_terms.dart';
 
 // Paywall'un widget'tan bağımsız davranışları (contracts/paywall-v1.json):
-// geri sayım, koşullu görünürlük, özel değişkenler ve çıkış teklifi sıklığı.
+// geri sayım, koşullu görünürlük, özel değişkenler, çıkış teklifi ve çıkış
+// anketi sıklığı.
 // Kurallar ve depo anahtarları bütün SDK'larda aynıdır.
 
 /// Eşzamanlı okunan anahtar–değer deposu.
@@ -35,8 +40,10 @@ class PaywallRuntime {
     required DateTime Function() clock,
     required this.platform,
     required Map<String, String> Function() readVariables,
+    int Function(int max)? nextInt,
   }) : _clock = clock,
-       _readVariables = readVariables;
+       _readVariables = readVariables,
+       _nextInt = nextInt;
 
   /// SDK yapılandırılmadığında kullanılır; hiçbir şey kalıcı değildir.
   static final PaywallRuntime detached = PaywallRuntime(
@@ -49,6 +56,16 @@ class PaywallRuntime {
   /// Uygulama açıldığından beri çıkış teklifi gösterilen paywall'lar.
   static final Set<String> _exitOffersThisSession = <String>{};
 
+  /// Uygulama açıldığından beri çıkış anketi sorulan paywall'lar.
+  static final Set<String> _surveysThisSession = <String>{};
+
+  static final math.Random _random = math.Random();
+
+  /// Testlerde çıkış anketi örneklemesinin rastgele sayısını (`0..max-1`)
+  /// belirler.
+  @visibleForTesting
+  static int Function(int max)? debugNextIntOverride;
+
   /// Sayaç başlangıcının ve çıkış teklifi gösterimlerinin saklandığı depo.
   final PaywallStateStore store;
 
@@ -57,6 +74,7 @@ class PaywallRuntime {
 
   final DateTime Function() _clock;
   final Map<String, String> Function() _readVariables;
+  final int Function(int max)? _nextInt;
 
   /// `Monaryo.setPaywallVariables` ile verilen değerler.
   Map<String, String> get variables => _readVariables();
@@ -80,6 +98,28 @@ class PaywallRuntime {
   /// Gösterimi sıklık sınırına yazar.
   void markExitOfferShown(String paywallId) =>
       recordExitOffer(paywallId, _exitOffersThisSession, store, _clock());
+
+  /// [paywallId] için çıkış anketinin sıklık sınırı izin veriyor mu (örnekleme
+  /// hariç).
+  bool isExitSurveyDue(PaywallExitSurvey survey, String paywallId) =>
+      isExitSurveyFrequencyDue(
+        survey,
+        paywallId,
+        _surveysThisSession,
+        store,
+        _clock(),
+      );
+
+  /// Örnekleme: bu kapatmanın anketin örneklem oranına girip girmediğini
+  /// rastgele belirler.
+  bool sampleExitSurvey(PaywallExitSurvey survey) => isInExitSurveySample(
+    survey,
+    (debugNextIntOverride ?? _nextInt ?? _random.nextInt)(100),
+  );
+
+  /// Anketin sorulduğunu sıklık sınırına yazar.
+  void markExitSurveyShown(String paywallId) =>
+      recordExitSurvey(paywallId, _surveysThisSession, store, _clock());
 }
 
 /// Geri sayımın anlık durumu.
@@ -114,6 +154,7 @@ class PaywallCountdownState {
 
 const String _countdownKey = 'monaryo.paywall.countdown.';
 const String _exitKey = 'monaryo.paywall.exit.';
+const String _surveyKey = 'monaryo.paywall.survey.';
 const String _endedMark = 'ended';
 
 /// Sayacın anlık durumu. Süreli sayacın başlangıcı ilk çağrıda depoya yazılır;
@@ -173,6 +214,40 @@ void recordExitOffer(
 ) {
   session.add(paywallId);
   store.write('$_exitKey$paywallId', '${now.millisecondsSinceEpoch}');
+}
+
+/// Çıkış anketinin sıklık sınırı; gösterim [recordExitSurvey] ile yazılır.
+/// Sıklık verilmemişse her uygun kapatmada sorulabilir.
+bool isExitSurveyFrequencyDue(
+  PaywallExitSurvey survey,
+  String paywallId,
+  Set<String> session,
+  PaywallStateStore store,
+  DateTime now,
+) {
+  final PaywallExitOfferFrequency? frequency = survey.frequency;
+  if (frequency == null) return true;
+  if (session.contains(paywallId)) return false;
+  final int? days = frequency.days;
+  if (days == null) return true;
+  final int? last = int.tryParse(store.read('$_surveyKey$paywallId') ?? '');
+  return last == null ||
+      now.millisecondsSinceEpoch - last >= days * Duration.millisecondsPerDay;
+}
+
+/// [roll] (`0..99` arası rastgele sayı) anketin örneklemine giriyor mu.
+bool isInExitSurveySample(PaywallExitSurvey survey, int roll) =>
+    roll < survey.sampleRate;
+
+/// Çıkış anketinin sorulduğunu kaydeder.
+void recordExitSurvey(
+  String paywallId,
+  Set<String> session,
+  PaywallStateStore store,
+  DateTime now,
+) {
+  session.add(paywallId);
+  store.write('$_surveyKey$paywallId', '${now.millisecondsSinceEpoch}');
 }
 
 /// Kalan süre: `1 gün 03:12:45`. Saat bölümü sağdan sola metinde de soldan sağa

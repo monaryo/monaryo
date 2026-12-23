@@ -16,6 +16,7 @@
     "errorMessage": "Sjekk tilkoblingen og prøv igjen.",
     "retry": "Prøv igjen",
     "close": "Lukk",
+    "surveySkip": "Hopp over",
     "ok": "OK",
     "statusActive": "Aktivt",
     "statusGracePeriod": "Betalingsproblem (utsatt frist)",

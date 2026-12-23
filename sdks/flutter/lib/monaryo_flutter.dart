@@ -16,6 +16,7 @@ export 'src/events/purchase_events.dart'
     show PurchaseEvent, PurchaseEventContext, PurchaseEventType;
 export 'src/flow/monaryo_flow_view.dart' show MonaryoFlowView;
 export 'src/logging.dart' show MonaryoLogLevel;
+export 'src/checkout/in_app_browser.dart' show InAppCheckoutBrowser;
 export 'src/models/checkout.dart';
 export 'src/models/customer_info.dart';
 export 'src/models/flow_document.dart';
@@ -26,10 +27,12 @@ export 'src/models/offerings.dart'
         Offerings,
         OfferingsExperiment,
         Package,
+    WebCheckoutInApp,
         PaywallExitOffer,
         PaywallExitOfferFrequency,
         TestStoreProductDetails;
 export 'src/models/paywall_document.dart';
+export 'src/models/store_messages.dart';
 export 'src/models/store_offer.dart';
 export 'src/models/subscriber_attributes.dart'
     show

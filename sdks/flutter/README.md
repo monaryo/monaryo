@@ -17,7 +17,7 @@ her işlem Monaryo sunucusunda doğrulanır. SDK, `contracts/sdk-v1.md` sözleş
 
 ```yaml
 dependencies:
-  monaryo_flutter: ^1.4.2
+  monaryo_flutter: ^1.5.0
 ```
 
 iOS projesinde `ios/Podfile` içinde `platform :ios, '15.0'` olmalıdır.
@@ -175,6 +175,28 @@ MonaryoCustomerCenter(
 Verilmezse Customer Center web aboneliği için App Store ya da Google Play sayfası açmaz; aboneliğin web üzerinden
 alındığını ve nereden yönetileceğini açıklar.
 
+## Uygulamadan web ödemesi (1.5.0)
+
+Paketi mağaza yerine kendi ödeme sağlayıcınızda (Stripe, Paddle, iyzico) satarak mağaza komisyonunu ödemezsiniz. Konsolda
+**Web ödemeleri → Ayarlar → Uygulamadan web ödemesi**'ni açın ve sunulacak ülkeleri seçin (boş liste: her ülke).
+
+```dart
+if (await Monaryo.instance.isWebPurchaseAvailable(package)) {
+  // "Web ile satın al" düğmesini gösterin
+  final CustomerInfo info = await Monaryo.instance.purchaseOnWeb(package);
+}
+```
+
+- Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner.
+- Kupon: `purchaseOnWeb(package, couponCode: 'BAHAR20')` (Flutter web ve masaüstünde `purchase(package, options: PurchaseOptions(couponCode: 'BAHAR20'))`).
+  Kod konsolda tanımlı olmalıdır; boşluklar kırpılır, büyük harfe çevrilmez, boşsa gönderilmez. Kupon uygulanamazsa oturum
+  açılmaz ve sunucunun `coupon_…` koduyla (`coupon_provider_unsupported`, `coupon_duration_unsupported`, `coupon_trial_unsupported`…)
+  `MonaryoException` fırlatılır.
+- Ödemeden kapatılırsa `purchase_cancelled`; ayar kapalıysa `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse
+  `web_checkout_country_not_allowed`; sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+- Mağaza kuralları ülkeye göre değişir (ör. ABD'de App Store dış bağlantıya izin verir). Hangi ülkelerde sunacağınız sizin
+  sorumluluğunuzdadır.
+
 ## Web satın alma bağlantısı (kullanma kodu)
 
 Satın alma bağlantısından kimliksiz ödeyen alıcı, ödeme sonuç sayfasında tek kullanımlık bir kod ve uygulamanızı açan bir düğme görür.
@@ -308,6 +330,12 @@ MonaryoPaywall(
 - **Çıkış teklifi**: kullanıcı satın almadan kapatınca (kapatma düğmesi; Android'de geri tuşu da) ikinci ekran paywall'un yerinde,
   konsolda seçilen sıklık içinde bir kez gösterilir. `onDismiss` ikinci ekran kapanınca çağrılır. iOS'ta kaydırarak geri dönme
   hareketi durdurulmaz; o yolla kapatılan paywall'da çıkış teklifi gösterilmez.
+- **Çıkış anketi** (1.5.0): belgede `exitSurvey` varsa kullanıcı satın almadan kapatınca "neden?" sorusu alt sayfada
+  (`showModalBottomSheet`) sorulur. Çıkış teklifi sırası geldiyse önce o gösterilir; anket ancak o da satın alınmadan kapanınca gelir.
+  Sıklık (`session`: uygulama açıldığından beri bir kez; `days`: cihazda o kadar günde bir kez) ve örnekleme oranı (`sampleRate`,
+  verilmezse yüzde 100) cihazda uygulanır. Seçilen yanıt `paywall_survey_response` olayıyla (`surveyOption`) gönderilir; "Geç"
+  olay üretmez. `onDismiss` anket kapanınca bir kez çağrılır. Soru ve seçenekler belgenin metinlerinden, "Geç" SDK'nın 30 dilinden
+  gelir; sağdan sola dillerde sayfa aynalanır.
 
 ### Paywall olayları
 
@@ -451,7 +479,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** Öteki platformlarda `Amaz
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.2
+     monaryo_flutter_amazon: ^1.5.0
    ```
 2. `android/gradle.properties` dosyasına ekleyin. Ayar yokken pakete Amazon'dan hiçbir şey girmez:
 
@@ -613,6 +641,9 @@ await showMonaryoCustomerCenter(
 // ya da bir sayfa olarak: MonaryoCustomerCenter(options: ..., onOpenUrl: ...)
 ```
 
+- **İade ekranı** (1.5.0): iOS'ta Apple satın alımının iadesi StoreKit'in uygulama içi iade ekranıyla (`beginRefundRequest`,
+  iOS 15+) istenir; ekran açılamazsa (macOS, iOS 15 öncesi, işlem bulunamadı, StoreKit hatası) Apple'ın iade sayfası
+  (`https://reportaproblem.apple.com/`) açılır. Aynı ekran `Monaryo.beginRefundRequest(productId)` ile de açılabilir.
 - **İptal ve iade akışı** (1.4.0): konsolda (Satın Alma Kurulumu → Müşteri merkezi) açıldığında **Aboneliği iptal et** ve **İade iste** eylemleri isteğe bağlı neden anketini, nedene uygun teklifi ve mağazanın ekranını gösterir. Kullanıcı her adımda doğrudan mağazaya geçebilir; ayar 3 saniyede okunamazsa mağaza beklemeden açılır. Sayfaların açılması için `onOpenUrl` gerekir. Google teklifi yalnız kullanıcının kendi ürününde, Google'da plan değişikliği yalnız temel plan yazılıysa (`ürün:temelPlan`) gösterilir.
 - Etkin ve geçmiş abonelikler (durum, yenilenme/bitiş tarihi, mağaza, Sandbox/Test rozeti), boş durum, yükleniyor ve
   hata (yeniden dene) durumları. Metinler 30 dilde (listede olmayan dilde İngilizce; `CustomerCenterStrings.copyWith` ile geçersiz kılınabilir);
@@ -629,7 +660,7 @@ await showMonaryoCustomerCenter(
 | Konu | Davranış |
 |---|---|
 | Anahtar | `mpk_` zorunlu; `msk_` `secret_key_not_allowed` hatasıyla reddedilir. |
-| Başlıklar | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.4.2`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `POST` isteklerinde `Idempotency-Key`. |
+| Başlıklar | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.5.0`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `POST` isteklerinde `Idempotency-Key`. |
 | Yeniden deneme | `429`, `502`, `503`, `504` ve ağ hatalarında üstel geri çekilmeyle en çok 3 deneme; diğer `4xx` yanıtları yeniden denenmez. Zaman aşımı 15 sn. |
 | Anonim kimlik | `$anon:<uuid-v4>` `shared_preferences` içinde kalıcı saklanır. |
 | Önbellek | `CustomerInfo` kullanıcı başına cihazda saklanır; 5 dk geçerlidir. Ağ hatası, `429` ve `5xx` durumlarında süresi geçmiş önbellek döner. |
@@ -752,9 +783,13 @@ ayrıca App Tracking Transparency izni gerekir.
 - Apple promosyon teklifleri iOS 17.4+ / macOS 14.4+ gerektirir: `in_app_purchase_storekit` 0.4.13 teklifi daha eski
   sürümlerde StoreKit'e iletmez, bu yüzden SDK `offer_not_supported` döndürür (teklif sessizce atlanıp tam fiyat
   alınmasın diye). Win-back teklifleri iOS 18+ gerektirir.
-- StoreKit'in uygulama içi iade ekranı (`beginRefundRequest`) yoktur: `in_app_purchase_storekit` bu API'yi sunmaz. Konsolda iade akışı açıksa
-  iade Apple'ın web sayfasında istenir.
-- Play'in uygulama içi iletileri (`showInAppMessages`) yoktur: `in_app_purchase_android` bu API'yi sunmaz. iOS'ta StoreKit iletilerini kendisi gösterir;
+- StoreKit'in uygulama içi iade ekranı (`beginRefundRequest`) 1.5.0'dan beri Monaryo eklentisinin iOS koduyla açılır (iOS 15+);
+  macOS'ta ve eski iOS'ta iade Apple'ın web sayfasında istenir.
+- Play'in uygulama içi iletileri 1.5.0'dan beri `Monaryo.showInAppMessages()` ile gösterilir: eklentinin Android kodu Play Billing'in
+  `showInAppMessages` çağrısını işlemsel iletiler için geçerli etkinlikte yapar. Kullanıcı ödeme yöntemini düzeltirse sonuç
+  `subscriptionStatusUpdated: true` döner ve abone bilgisi arka planda yenilenir. Etkinlik yoksa `presentation_unavailable`,
+  Play'e bağlanılamazsa `store_error` fırlatılır; web'de, masaüstünde, Test Store ve Amazon'da bir şey yapmaz. iOS'ta aynı yöntem
+  bekletilen App Store iletilerini gösterir. iOS'ta StoreKit iletilerini kendisi gösterir;
   1.4.2'den beri `Monaryo.deferStoreMessages()` iletileri bekletir, `Monaryo.showStoreMessages()` uygun anda gösterir (iOS 16+,
   `configure` beklenmez; iOS dışında bir şey yapmaz).
   Uygulama içi App Store abonelik yönetim ekranı (`showManageSubscriptions`) eklentinin 0.4.14 sürümüyle gelir ve

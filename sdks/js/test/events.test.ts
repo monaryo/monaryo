@@ -113,6 +113,24 @@ describe('paywall olayları (POST /sdk/v1/events)', () => {
     assert.equal('variant' in started, false, 'verilmeyen isteğe bağlı alanlar eklenmez');
   });
 
+  it('paywall_survey_response surveyOption ister; öteki türlerde surveyOption gönderilmez', async () => {
+    const { fetch, calls } = mockFetch(accepted);
+    const client = configure(fetch);
+    const invalid = (e: unknown) => isMonaryoError(e) && e.code === 'validation_failed' && e.fields?.['surveyOption'] !== undefined;
+    const survey: PaywallEventInput = { ...IMPRESSION, type: 'paywall_survey_response' };
+    await assert.rejects(client.trackPaywallEvent(survey), invalid);
+    await assert.rejects(client.trackPaywallEvent({ ...survey, surveyOption: 'Too-Expensive' }), invalid);
+    await assert.rejects(client.trackPaywallEvent({ ...survey, surveyOption: 'a'.repeat(33) }), invalid);
+    await assert.rejects(client.trackPaywallEvent({ ...IMPRESSION, surveyOption: 'too_expensive' }), invalid);
+    assert.equal(calls.length, 0);
+    const event = await client.trackPaywallEvent({ ...survey, surveyOption: 'too_expensive' });
+    assert.equal(event.type, 'paywall_survey_response');
+    assert.equal(event.surveyOption, 'too_expensive');
+    assert.equal(sentEvents(calls)[0]!.surveyOption, 'too_expensive', 'olay JSON gövdesinde surveyOption taşır');
+    const impression = await client.trackPaywallEvent(IMPRESSION);
+    assert.equal('surveyOption' in impression, false);
+  });
+
   it('çevrimdışında kuyrukta tutar ve bağlantı gelince aynı id ile yeniden gönderir', async () => {
     const storage = new MemoryStorage();
     let online = false;

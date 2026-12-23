@@ -12,8 +12,10 @@ import com.monaryo.PaywallComponent
 import com.monaryo.PaywallCondition
 import com.monaryo.PaywallDocument
 import com.monaryo.PaywallExitOfferFrequency
+import com.monaryo.PaywallExitSurvey
 import com.monaryo.PaywallFeature
 import com.monaryo.PaywallPalette
+import com.monaryo.PaywallSurveyOption
 import com.monaryo.PaywallTab
 import com.monaryo.PaywallTheme
 import com.monaryo.PaywallVisibility
@@ -98,6 +100,7 @@ internal object PaywallParser {
                 theme = theme,
                 components = components,
                 variables = parseVariables(json.optJSONObject("variables")),
+                exitSurvey = parseExitSurvey(json.optJSONObject("exitSurvey")),
             )
         } catch (e: JSONException) {
             throw MonaryoException(MonaryoException.INVALID_PAYWALL, "Paywall belgesi çözülemedi.", cause = e)
@@ -161,6 +164,39 @@ internal object PaywallParser {
     }
 
     /**
+     * Çıkış anketi. Bozuk anket paywall'u bozmaz, yalnız sorulmaz (`null`): tanınmayan sıklık, eksik soru, geçersiz ya da
+     * yinelenen seçenek kimliği, 2'den az seçenek. 6'dan fazla seçenekte ilk 6'sı alınır; `sampleRate` 1–100 aralığına çekilir.
+     */
+    private fun parseExitSurvey(json: JSONObject?): PaywallExitSurvey? {
+        if (json == null) return null
+        val questionKey = json.stringOrNull("questionKey")?.takeIf { it.isNotEmpty() } ?: return null
+        val options = json.optJSONArray("options").objects().map { o ->
+            val id = o.stringOrNull("id")?.takeIf(PaywallExitSurvey::isValidOptionId) ?: return null
+            PaywallSurveyOption(id, o.stringOrNull("labelKey")?.takeIf { it.isNotEmpty() } ?: return null)
+        }.take(MAX_SURVEY_OPTIONS)
+        if (options.size < MIN_SURVEY_OPTIONS || options.map { it.id }.toSet().size != options.size) return null
+        val frequencyNode = json.opt("frequency")
+        val frequency = when {
+            frequencyNode == null || frequencyNode == JSONObject.NULL -> null
+            frequencyNode !is JSONObject -> return null
+            else -> parseFrequency(frequencyNode) ?: return null
+        }
+        return PaywallExitSurvey(
+            questionKey = questionKey,
+            options = options,
+            sampleRate = json.optInt("sampleRate", MAX_SAMPLE_RATE).coerceIn(1, MAX_SAMPLE_RATE),
+            frequency = frequency,
+        )
+    }
+
+    /** Çıkış teklifi ve anket sıklığı: `session` ya da `days` (en az 1 gün); tanınmayan değer `null`. */
+    private fun parseFrequency(json: JSONObject): PaywallExitOfferFrequency? = when (json.stringOrNull("type")) {
+        "session" -> PaywallExitOfferFrequency.Session
+        "days" -> json.optInt("days", 0).takeIf { it >= 1 }?.let { PaywallExitOfferFrequency.Days(it) }
+        else -> null
+    }
+
+    /**
      * Çıkış teklifinin ham biçimi; öteki tekliflere [PaywallOfferingLinker] bağlar. Tanınmayan sıklıkta sınır bilinemeyeceğinden
      * ve ayrı belge çözülemezse ikinci ekran hiç gösterilmez (`null`).
      */
@@ -172,11 +208,7 @@ internal object PaywallParser {
         if (paywallNode != null && separate?.document == null) return null
         return RawExitOffer(
             offeringId = json.stringOrNull("offeringId") ?: return null,
-            frequency = when (frequency.stringOrNull("type")) {
-                "session" -> PaywallExitOfferFrequency.Session
-                "days" -> PaywallExitOfferFrequency.Days(frequency.optInt("days", 0).takeIf { it >= 1 } ?: return null)
-                else -> return null
-            },
+            frequency = parseFrequency(frequency) ?: return null,
             paywall = separate,
         )
     }
@@ -353,5 +385,8 @@ internal object PaywallParser {
     private const val MAX_SPACER = 64
     private const val MIN_ADVANCE_SECONDS = 3
     private const val MAX_ADVANCE_SECONDS = 30
+    private const val MIN_SURVEY_OPTIONS = 2
+    private const val MAX_SURVEY_OPTIONS = 6
+    private const val MAX_SAMPLE_RATE = 100
     private val COUNTDOWN_SECONDS = 60..2_592_000
 }

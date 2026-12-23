@@ -111,7 +111,8 @@ internal class FakeNativeBridge(override val platformName: String = "ios") : Nat
             "getAppUserId" -> Reply.Value(JsonPrimitive("user_42"))
             "isAnonymous" -> Reply.Value(JsonPrimitive(false))
             "getCustomerInfo", "restorePurchases", "syncPurchases", "recordPurchase", "recordAmazonPurchase", "logOut",
-            "redeemWebPurchase" -> text(Fixtures.CUSTOMER_INFO)
+            "redeemWebPurchase", "purchaseOnWeb" -> text(Fixtures.CUSTOMER_INFO)
+            "isWebPurchaseAvailable" -> Reply.Value(JsonPrimitive(true))
             "getOfferings" -> text(Fixtures.OFFERINGS)
             "getOffers" -> text(Fixtures.OFFERS)
             "purchasePackage", "purchasePackageWithOffer", "changeSubscription", "purchaseIntent" -> text(Fixtures.PURCHASE)

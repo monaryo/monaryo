@@ -40,7 +40,7 @@ public class PaywallExitOffer internal constructor(
     public val frequency: PaywallExitOfferFrequency,
 )
 
-/** Çıkış teklifinin gösterim sıklığı. */
+/** Çıkış teklifinin ve çıkış anketinin gösterim sıklığı. */
 public sealed class PaywallExitOfferFrequency {
     /** Uygulama açık kaldıkça bir kez. */
     public data object Session : PaywallExitOfferFrequency()
@@ -48,6 +48,31 @@ public sealed class PaywallExitOfferFrequency {
     /** Bu cihazda [days] günde bir kez. */
     public class Days internal constructor(public val days: Int) : PaywallExitOfferFrequency()
 }
+
+/** Çıkış anketi (sözleşme 7.1, 1.5.0): kullanıcı satın almadan kapatınca alt sayfada sorulan soru. */
+public class PaywallExitSurvey internal constructor(
+    /** Sorunun metin anahtarı ([PaywallDocument.strings]). */
+    public val questionKey: String,
+    /** Gösterim sırasındaki seçenekler (2–6). */
+    public val options: List<PaywallSurveyOption>,
+    /** Uygun kapatmaların yüzde kaçında sorulacağı (1–100). */
+    public val sampleRate: Int,
+    /** Gösterim sıklığı; `null` ise her uygun kapatmada sorulur. */
+    public val frequency: PaywallExitOfferFrequency?,
+) {
+    internal companion object {
+        private val OPTION_ID = Regex("^[a-z][a-z0-9_]{0,31}$")
+
+        fun isValidOptionId(id: String?): Boolean = id != null && OPTION_ID.matches(id)
+    }
+}
+
+/** Çıkış anketinin tek seçeneği; [id] `paywall_survey_response` olayında `surveyOption` olarak gönderilir. */
+public class PaywallSurveyOption internal constructor(
+    public val id: String,
+    /** Seçenek metninin anahtarı ([PaywallDocument.strings]). */
+    public val labelKey: String,
+)
 
 /** Abonenin atandığı deney (yanıttaki üst düzey `experiment` alanı). */
 public class Experiment internal constructor(
@@ -69,6 +94,8 @@ public class PaywallDocument internal constructor(
     public val components: List<PaywallComponent>,
     /** Özel değişkenler: ad → varsayılan metnin anahtarı. Metinlerde `{{custom.ad}}` olarak kullanılır. */
     public val variables: Map<String, String> = emptyMap(),
+    /** Satın almadan kapatınca sorulan "neden?" sorusu (1.5.0); tanımlı değilse `null`. Hazır paywall kendisi sorar. */
+    public val exitSurvey: PaywallExitSurvey? = null,
 ) {
     public companion object {
         /** SDK'nın çizebildiği en yüksek şema sürümü. */

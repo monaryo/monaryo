@@ -527,6 +527,196 @@ void main() {
     });
   });
 
+  group('Çıkış anketi', () {
+    Map<String, dynamic> survey() => Map<String, dynamic>.of(
+      exampleBlocksDocument()['exitSurvey'] as Map<String, dynamic>,
+    );
+
+    test('belgedeki anket çözülür', () {
+      final PaywallExitSurvey parsed = PaywallDocument.fromJson(
+        exampleBlocksDocument(),
+      ).exitSurvey!;
+      expect(parsed.questionKey, 'surveyQuestion');
+      expect(parsed.options.map((PaywallExitSurveyOption o) => o.id), <String>[
+        'too_expensive',
+        'just_looking',
+        'missing_feature',
+      ]);
+      expect(parsed.options.first.labelKey, 'surveyTooExpensive');
+      expect(parsed.sampleRate, 50);
+      expect(parsed.frequency!.days, 7);
+
+      final PaywallExitSurvey defaults = PaywallExitSurvey.tryParse(
+        survey()
+          ..remove('sampleRate')
+          ..remove('frequency'),
+      )!;
+      expect(defaults.sampleRate, 100);
+      expect(defaults.frequency, isNull);
+      expect(
+        PaywallExitSurvey.tryParse(<String, dynamic>{
+          ...survey(),
+          'frequency': <String, dynamic>{'type': 'session'},
+        })!.frequency!.days,
+        isNull,
+      );
+    });
+
+    test('bozuk anket sorulmaz, belge yine çözülür', () {
+      final List<Object?> options = survey()['options'] as List<Object?>;
+      for (final Map<String, dynamic> broken in <Map<String, dynamic>>[
+        <String, dynamic>{...survey(), 'options': options.take(1).toList()},
+        <String, dynamic>{
+          ...survey(),
+          'options': <Object?>[
+            options.first,
+            <String, dynamic>{'id': 'Bad-Id', 'labelKey': 'x'},
+          ],
+        },
+        <String, dynamic>{
+          ...survey(),
+          'options': <Object?>[options.first, options.first],
+        },
+        <String, dynamic>{...survey(), 'sampleRate': 0},
+        <String, dynamic>{...survey(), 'sampleRate': 101},
+        <String, dynamic>{...survey(), 'sampleRate': 12.5},
+        <String, dynamic>{
+          ...survey(),
+          'frequency': <String, dynamic>{'type': 'weekly'},
+        },
+        <String, dynamic>{...survey(), 'questionKey': ''},
+      ]) {
+        expect(PaywallExitSurvey.tryParse(broken), isNull, reason: '$broken');
+      }
+      final Map<String, dynamic> document = exampleBlocksDocument()
+        ..['exitSurvey'] = <String, dynamic>{'questionKey': 'x'};
+      expect(PaywallDocument.fromJson(document).exitSurvey, isNull);
+    });
+
+    test('sıklık sınırı oturumda bir kez ve gün sınırıyla uygulanır', () {
+      final _Store store = _Store();
+      final Set<String> session = <String>{};
+      PaywallExitSurvey withFrequency(Object? frequency) =>
+          PaywallExitSurvey.tryParse(<String, dynamic>{
+            ...survey(),
+            'frequency': frequency,
+          })!;
+      final PaywallExitSurvey weekly = withFrequency(<String, dynamic>{
+        'type': 'days',
+        'days': 7,
+      });
+      final PaywallExitSurvey once = withFrequency(<String, dynamic>{
+        'type': 'session',
+      });
+      final PaywallExitSurvey always = withFrequency(null);
+      bool due(PaywallExitSurvey s, DateTime now, [Set<String>? set]) =>
+          isExitSurveyFrequencyDue(s, 'p1', set ?? session, store, now);
+
+      expect(due(weekly, _now), isTrue);
+      recordExitSurvey('p1', session, store, _now);
+      expect(store.values, <String, String>{
+        'monaryo.paywall.survey.p1': '${_now.millisecondsSinceEpoch}',
+      });
+      expect(due(once, _now), isFalse);
+      expect(due(once, _now, <String>{}), isTrue);
+      expect(due(always, _now), isTrue);
+      expect(
+        due(weekly, _now.add(const Duration(days: 6)), <String>{}),
+        isFalse,
+      );
+      expect(
+        due(weekly, _now.add(const Duration(days: 7)), <String>{}),
+        isTrue,
+      );
+    });
+
+    test('örnekleme oranı rastgele sayıyla karşılaştırılır', () {
+      final PaywallExitSurvey half = PaywallExitSurvey.tryParse(survey())!;
+      expect(isInExitSurveySample(half, 0), isTrue);
+      expect(isInExitSurveySample(half, 49), isTrue);
+      expect(isInExitSurveySample(half, 50), isFalse);
+      final PaywallExitSurvey all = PaywallExitSurvey.tryParse(
+        survey()..remove('sampleRate'),
+      )!;
+      expect(isInExitSurveySample(all, 99), isTrue);
+    });
+
+    test('runtime örneklemesi ve gösterim kaydı', () {
+      final _Store store = _Store();
+      final List<int> rolls = <int>[80, 10];
+      final PaywallRuntime runtime = PaywallRuntime(
+        store: store,
+        clock: () => _now,
+        platform: 'ios',
+        readVariables: () => const <String, String>{},
+        nextInt: (int max) {
+          expect(max, 100);
+          return rolls.removeAt(0);
+        },
+      );
+      final PaywallExitSurvey weekly = PaywallExitSurvey.tryParse(survey())!;
+      const String id = 'runtime-survey';
+      expect(runtime.sampleExitSurvey(weekly), isFalse);
+      expect(runtime.sampleExitSurvey(weekly), isTrue);
+      expect(rolls, isEmpty);
+      expect(store.values, isEmpty);
+      expect(runtime.isExitSurveyDue(weekly, id), isTrue);
+      runtime.markExitSurveyShown(id);
+      expect(store.values.keys, <String>['monaryo.paywall.survey.$id']);
+      expect(runtime.isExitSurveyDue(weekly, id), isFalse);
+    });
+
+    test('anket metinleri paywall diliyle çözülür, RTL korunur', () {
+      final PaywallDocument document = PaywallDocument.fromJson(
+        exampleBlocksDocument(),
+      );
+      PaywallExitSurveyModel model(Locale locale) =>
+          PaywallExitSurveyModel.build(
+            document: document,
+            locale: locale,
+            brightness: Brightness.light,
+          )!;
+      final PaywallExitSurveyModel tr = model(const Locale('tr', 'TR'));
+      expect(tr.question, 'Neden vazgeçtiniz?');
+      expect(tr.options.first, ('too_expensive', 'Fiyat yüksek'));
+      expect(tr.skipLabel, 'Geç');
+      expect(tr.textDirection, TextDirection.ltr);
+      final PaywallExitSurveyModel ar = model(const Locale('ar'));
+      expect(ar.question, 'لماذا تغادر؟');
+      expect(ar.skipLabel, 'تخطٍّ');
+      expect(ar.textDirection, TextDirection.rtl);
+      expect(model(const Locale('en', 'GB')).question, 'Why are you leaving?');
+      expect(model(const Locale('en', 'GB')).skipLabel, 'Skip');
+      // Belgede olmayan dil varsayılan yerel ayara düşer.
+      expect(model(const Locale('de')).question, 'Neden vazgeçtiniz?');
+      expect(PaywallSdkStrings.forLanguage('ja').surveySkip, 'スキップ');
+    });
+
+    test('surveyOption yalnız anket yanıtında yazılır', () {
+      PaywallEvent event(PaywallEventType type) => PaywallEvent(
+        id: 'e',
+        type: type,
+        appUserId: 'u',
+        occurredAt: _now,
+        offeringId: 'o',
+        paywallId: 'p',
+        surveyOption: 'too_expensive',
+      );
+      final Map<String, Object> response = event(
+        PaywallEventType.paywallSurveyResponse,
+      ).toJson();
+      expect(response['type'], 'paywall_survey_response');
+      expect(response['surveyOption'], 'too_expensive');
+      expect(PaywallEvent.tryParse(response)!.surveyOption, 'too_expensive');
+      expect(
+        event(
+          PaywallEventType.paywallClose,
+        ).toJson().containsKey('surveyOption'),
+        isFalse,
+      );
+    });
+  });
+
   test('exitOffer olay alanı yalnız doğruyken yazılır', () {
     PaywallEvent event({required bool exitOffer}) => PaywallEvent(
       id: 'e',
@@ -576,6 +766,9 @@ void main() {
     }) async {
       // Oturum sınırı paywall kimliğiyle tutulur; testler birbirini etkilemesin.
       paywallId = 'w${++counter}';
+      // Örnek belgedeki anket (yüzde 50) yalnız anket testlerinde sorulur.
+      PaywallRuntime.debugNextIntOverride = (int max) => max - 1;
+      addTearDown(() => PaywallRuntime.debugNextIntOverride = null);
       now = _now;
       SharedPreferences.setMockInitialValues(<String, Object>{
         for (final MapEntry<String, Object> e in stored.entries)
@@ -963,6 +1156,179 @@ void main() {
       await tester.tap(find.byKey(_closeKey));
       await drain(tester);
       expect(dismissed, 2, reason: 'aynı oturumda ikinci kez gösterilmez');
+      await remove(tester);
+    });
+
+    /// Alt sayfanın açılış/kapanış animasyonunu bitirir (sayaç ve karusel
+    /// süreğen olduğundan `pumpAndSettle` kullanılamaz).
+    Future<void> sheet(WidgetTester tester) async {
+      await drain(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await drain(tester);
+    }
+
+    Finder surveyOption(String id) =>
+        find.byKey(ValueKey<String>('monaryo.paywall.survey.$id'));
+    final Finder surveySkip = find.byKey(
+      const ValueKey<String>('monaryo.paywall.survey.skip'),
+    );
+
+    testWidgets(
+      'çıkış anketi seçilen yanıtı olayla gönderir, bir kez kapatır',
+      (WidgetTester tester) async {
+        final Offering offering = await setUpSdk(
+          tester,
+          paywall: const <String, dynamic>{'placement': 'onboarding'},
+        );
+        PaywallRuntime.debugNextIntOverride = (int max) => 0;
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        int dismissed = 0;
+        await show(tester, offering, onDismiss: () => dismissed++);
+        await tester.tap(find.byKey(_closeKey));
+        await sheet(tester);
+        expect(dismissed, 0);
+        expect(find.text('Neden vazgeçtiniz?'), findsOneWidget);
+        expect(find.text('Geç'), findsOneWidget);
+        expect(
+          tester.getSemantics(surveyOption('just_looking')),
+          matchesSemantics(
+            label: 'Sadece bakıyorum',
+            isButton: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+            isEnabled: true,
+            hasEnabledState: true,
+            isFocusable: true,
+          ),
+        );
+        await tester.tap(surveyOption('just_looking'));
+        await sheet(tester);
+        expect(dismissed, 1);
+        expect(find.text('Neden vazgeçtiniz?'), findsNothing);
+        await remove(tester);
+        await tester.runAsync(Monaryo.instance.flushPaywallEvents);
+        final Map<String, dynamic> response = sent().singleWhere(
+          (Map<String, dynamic> e) => e['type'] == 'paywall_survey_response',
+        );
+        expect(response['surveyOption'], 'just_looking');
+        expect(response['offeringId'], 'promo');
+        expect(response['paywallId'], paywallId);
+        expect(response['paywallVersion'], 4);
+        expect(response['placement'], 'onboarding');
+        expect(response['locale'], 'tr-TR');
+        expect(response.containsKey('exitOffer'), isFalse);
+        expect(sent().map((Map<String, dynamic> e) => e['type']), <String>[
+          'paywall_impression',
+          'paywall_close',
+          'paywall_survey_response',
+        ]);
+
+        // Gün sınırı dolmadan yeniden sorulmaz.
+        await show(tester, offering, onDismiss: () => dismissed++);
+        await tester.tap(find.byKey(_closeKey));
+        await sheet(tester);
+        expect(find.text('Neden vazgeçtiniz?'), findsNothing);
+        expect(dismissed, 2);
+        semantics.dispose();
+        await remove(tester);
+      },
+    );
+
+    testWidgets('örnekleme dışı kapatmada anket sorulmaz, kayıt yazılmaz', (
+      WidgetTester tester,
+    ) async {
+      final Offering offering = await setUpSdk(tester);
+      PaywallRuntime.debugNextIntOverride = (int max) => 50;
+      int dismissed = 0;
+      await show(tester, offering, onDismiss: () => dismissed++);
+      await tester.tap(find.byKey(_closeKey));
+      await sheet(tester);
+      expect(find.text('Neden vazgeçtiniz?'), findsNothing);
+      expect(dismissed, 1);
+      await remove(tester);
+
+      // Örneklemeye girmeyen kapatma sıklık sınırını tüketmez.
+      PaywallRuntime.debugNextIntOverride = (int max) => 49;
+      await show(tester, offering, onDismiss: () => dismissed++);
+      await tester.tap(find.byKey(_closeKey));
+      await sheet(tester);
+      expect(find.text('Neden vazgeçtiniz?'), findsOneWidget);
+      await tester.tap(surveySkip);
+      await sheet(tester);
+      expect(dismissed, 2);
+      await remove(tester);
+    });
+
+    testWidgets('"Geç" olay üretmez', (WidgetTester tester) async {
+      final Offering offering = await setUpSdk(tester);
+      PaywallRuntime.debugNextIntOverride = (int max) => 0;
+      int dismissed = 0;
+      await show(tester, offering, onDismiss: () => dismissed++);
+      await tester.tap(find.byKey(_closeKey));
+      await sheet(tester);
+      expect(find.text('Neden vazgeçtiniz?'), findsOneWidget);
+      await tester.tap(surveySkip);
+      await sheet(tester);
+      expect(dismissed, 1);
+      await remove(tester);
+      await tester.runAsync(Monaryo.instance.flushPaywallEvents);
+      expect(
+        sent().where(
+          (Map<String, dynamic> e) => e['type'] == 'paywall_survey_response',
+        ),
+        isEmpty,
+      );
+    });
+
+    testWidgets('çıkış teklifi önce gösterilir, anket ondan sonra sorulur', (
+      WidgetTester tester,
+    ) async {
+      final Offering offering = await setUpSdk(
+        tester,
+        paywall: const <String, dynamic>{'exitOffer': _exitOffer},
+      );
+      PaywallRuntime.debugNextIntOverride = (int max) => 0;
+      int dismissed = 0;
+      await show(tester, offering, onDismiss: () => dismissed++);
+      await tester.tap(find.byKey(_closeKey));
+      await sheet(tester);
+      expect(find.text('Neden vazgeçtiniz?'), findsNothing);
+      expect(find.text('₺29,99 / ay'), findsOneWidget);
+      await tester.tap(find.byKey(_closeKey));
+      await sheet(tester);
+      expect(find.text('Neden vazgeçtiniz?'), findsOneWidget);
+      expect(dismissed, 0);
+      await tester.tap(surveyOption('too_expensive'));
+      await sheet(tester);
+      expect(dismissed, 1);
+      await remove(tester);
+      await tester.runAsync(Monaryo.instance.flushPaywallEvents);
+      final Map<String, dynamic> response = sent().singleWhere(
+        (Map<String, dynamic> e) => e['type'] == 'paywall_survey_response',
+      );
+      expect(response['offeringId'], 'promo');
+      expect(response['paywallId'], paywallId);
+      expect(response.containsKey('exitOffer'), isFalse);
+    });
+
+    testWidgets('anket RTL dilde sağdan sola çizilir', (
+      WidgetTester tester,
+    ) async {
+      final Offering offering = await setUpSdk(
+        tester,
+        locale: const Locale('ar'),
+      );
+      PaywallRuntime.debugNextIntOverride = (int max) => 0;
+      await show(tester, offering);
+      await tester.tap(find.byKey(_closeKey));
+      await sheet(tester);
+      expect(find.text('لماذا تغادر؟'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text('تخطٍّ'))),
+        TextDirection.rtl,
+      );
+      await tester.tap(surveySkip);
+      await sheet(tester);
       await remove(tester);
     });
 

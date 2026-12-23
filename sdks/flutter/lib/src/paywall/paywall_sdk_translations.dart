@@ -22,6 +22,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Сейчас это предложение нельзя показать.',
     close: 'Закрыть',
     cancelCheckout: 'Отменить оплату',
+    surveySkip: 'Пропустить',
   ),
   'ja': PaywallSdkStrings._(
     languageCode: 'ja',
@@ -40,6 +41,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'このオファーは現在表示できません。',
     close: '閉じる',
     cancelCheckout: '支払いをキャンセル',
+    surveySkip: 'スキップ',
   ),
   'he': PaywallSdkStrings._(
     languageCode: 'he',
@@ -59,6 +61,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'לא ניתן להציג את ההצעה הזו כרגע.',
     close: 'סגירה',
     cancelCheckout: 'ביטול התשלום',
+    surveySkip: 'דילוג',
   ),
   'nl': PaywallSdkStrings._(
     languageCode: 'nl',
@@ -76,6 +79,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Deze aanbieding kan nu niet worden getoond.',
     close: 'Sluiten',
     cancelCheckout: 'Betaling annuleren',
+    surveySkip: 'Overslaan',
   ),
   'pl': PaywallSdkStrings._(
     languageCode: 'pl',
@@ -94,6 +98,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Nie można teraz wyświetlić tej oferty.',
     close: 'Zamknij',
     cancelCheckout: 'Anuluj płatność',
+    surveySkip: 'Pomiń',
   ),
   'uk': PaywallSdkStrings._(
     languageCode: 'uk',
@@ -113,6 +118,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Зараз цю пропозицію неможливо показати.',
     close: 'Закрити',
     cancelCheckout: 'Скасувати оплату',
+    surveySkip: 'Пропустити',
   ),
   'ro': PaywallSdkStrings._(
     languageCode: 'ro',
@@ -132,6 +138,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Această ofertă nu poate fi afișată momentan.',
     close: 'Închide',
     cancelCheckout: 'Anulează plata',
+    surveySkip: 'Omite',
   ),
   'cs': PaywallSdkStrings._(
     languageCode: 'cs',
@@ -150,6 +157,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Tuto nabídku teď nelze zobrazit.',
     close: 'Zavřít',
     cancelCheckout: 'Zrušit platbu',
+    surveySkip: 'Přeskočit',
   ),
   'hu': PaywallSdkStrings._(
     languageCode: 'hu',
@@ -167,6 +175,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Ez az ajánlat most nem jeleníthető meg.',
     close: 'Bezárás',
     cancelCheckout: 'Fizetés megszakítása',
+    surveySkip: 'Kihagyás',
   ),
   'el': PaywallSdkStrings._(
     languageCode: 'el',
@@ -184,6 +193,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Δεν είναι δυνατή η εμφάνιση αυτής της προσφοράς αυτή τη στιγμή.',
     close: 'Κλείσιμο',
     cancelCheckout: 'Ακύρωση πληρωμής',
+    surveySkip: 'Παράλειψη',
   ),
   'bg': PaywallSdkStrings._(
     languageCode: 'bg',
@@ -201,6 +211,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Тази оферта не може да бъде показана в момента.',
     close: 'Затваряне',
     cancelCheckout: 'Отказ от плащането',
+    surveySkip: 'Пропусни',
   ),
   'sv': PaywallSdkStrings._(
     languageCode: 'sv',
@@ -218,6 +229,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Det här erbjudandet kan inte visas just nu.',
     close: 'Stäng',
     cancelCheckout: 'Avbryt betalningen',
+    surveySkip: 'Hoppa över',
   ),
   'da': PaywallSdkStrings._(
     languageCode: 'da',
@@ -235,6 +247,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Dette tilbud kan ikke vises lige nu.',
     close: 'Luk',
     cancelCheckout: 'Annuller betaling',
+    surveySkip: 'Spring over',
   ),
   'nb': PaywallSdkStrings._(
     languageCode: 'nb',
@@ -252,6 +265,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Dette tilbudet kan ikke vises akkurat nå.',
     close: 'Lukk',
     cancelCheckout: 'Avbryt betalingen',
+    surveySkip: 'Hopp over',
   ),
   'fi': PaywallSdkStrings._(
     languageCode: 'fi',
@@ -269,6 +283,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Tätä tarjousta ei voida näyttää juuri nyt.',
     close: 'Sulje',
     cancelCheckout: 'Peruuta maksu',
+    surveySkip: 'Ohita',
   ),
   'zh': PaywallSdkStrings._(
     languageCode: 'zh',
@@ -287,6 +302,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: '目前无法显示此优惠。',
     close: '关闭',
     cancelCheckout: '取消付款',
+    surveySkip: '跳过',
   ),
   'ko': PaywallSdkStrings._(
     languageCode: 'ko',
@@ -305,6 +321,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: '지금은 이 상품 정보를 표시할 수 없습니다.',
     close: '닫기',
     cancelCheckout: '결제 취소',
+    surveySkip: '건너뛰기',
   ),
   'hi': PaywallSdkStrings._(
     languageCode: 'hi',
@@ -322,6 +339,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'यह ऑफ़र अभी नहीं दिखाया जा सकता।',
     close: 'बंद करें',
     cancelCheckout: 'भुगतान रद्द करें',
+    surveySkip: 'छोड़ें',
   ),
   'id': PaywallSdkStrings._(
     languageCode: 'id',
@@ -339,6 +357,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Penawaran ini tidak dapat ditampilkan saat ini.',
     close: 'Tutup',
     cancelCheckout: 'Batalkan pembayaran',
+    surveySkip: 'Lewati',
   ),
   'vi': PaywallSdkStrings._(
     languageCode: 'vi',
@@ -356,6 +375,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Hiện không thể hiển thị ưu đãi này.',
     close: 'Đóng',
     cancelCheckout: 'Hủy thanh toán',
+    surveySkip: 'Bỏ qua',
   ),
   'th': PaywallSdkStrings._(
     languageCode: 'th',
@@ -373,6 +393,7 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'แสดงข้อเสนอนี้ในขณะนี้ไม่ได้',
     close: 'ปิด',
     cancelCheckout: 'ยกเลิกการชำระเงิน',
+    surveySkip: 'ข้าม',
   ),
   'az': PaywallSdkStrings._(
     languageCode: 'az',
@@ -390,5 +411,6 @@ const Map<String, PaywallSdkStrings> _translations = <String, PaywallSdkStrings>
     unavailable: 'Bu təklif hazırda göstərilə bilmir.',
     close: 'Bağla',
     cancelCheckout: 'Ödənişi ləğv et',
+    surveySkip: 'Keç',
   ),
 };

@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,6 +86,7 @@ import com.monaryo.internal.PaywallCarousel
 import com.monaryo.internal.PaywallImage
 import com.monaryo.internal.PaywallInputs
 import com.monaryo.internal.PaywallRenderModel
+import com.monaryo.internal.PaywallSurveyModel
 import com.monaryo.internal.PaywallVideo
 import com.monaryo.internal.countdown
 import com.monaryo.internal.formatCountdown
@@ -105,6 +113,10 @@ import java.util.Locale
  *
  * Paywall'a konsolda çıkış teklifi tanımlandıysa kullanıcı satın almadan kapatınca (düğme ya da geri tuşu) paywall yerinde o
  * ekranla değişir ve [onDismiss] ikinci ekran kapatılınca çağrılır.
+ *
+ * Belgede çıkış anketi (`exitSurvey`, 1.5.0) varsa ve sıklık ile örnekleme izin veriyorsa satın almadan kapatınca (varsa çıkış
+ * teklifi de satın alınmadan kapandıktan sonra) "neden?" sorusu alt sayfada sorulur. Seçilen yanıt `paywall_survey_response`
+ * olayıyla gönderilir, "Geç" olay üretmez; [onDismiss] anket kapanınca bir kez çağrılır.
  *
  * @param onPurchaseCompleted Satın alma Monaryo'da doğrulandığında.
  * @param onRestoreCompleted Geri yükleme tamamlandığında; hakların durumu [CustomerInfo] ile denetlenmelidir.
@@ -198,6 +210,10 @@ internal fun PaywallHost(
     }
     val monaryo = remember { Monaryo.shared }
     var showsExitOffer by rememberSaveable(offering.identifier) { mutableStateOf(false) }
+    var showsSurvey by rememberSaveable(offering.identifier) { mutableStateOf(false) }
+    // Anket olayı ana ekranın kapandığı andaki teklifle gönderilir (geri sayım bitince geçilen teklif olabilir). Yapılandırma
+    // değişikliğinde kaybolursa ana teklif kullanılır.
+    var surveyOffering by remember(offering.identifier) { mutableStateOf<Offering?>(null) }
     val exitOffer = offering.paywall?.exitOffer?.takeIf { showsExitOffer }
     key(exitOffer != null) {
         PaywallScreen(
@@ -207,15 +223,138 @@ internal fun PaywallHost(
             monaryo = monaryo,
             modifier = modifier,
             edgeToEdge = edgeToEdge,
+            handlesBack = onDismiss !== NoDismiss,
             onPurchaseCompleted = onPurchaseCompleted,
             onRestoreCompleted = onRestoreCompleted,
-            showExitOffer = {
-                (exitOffer == null && monaryo.claimExitOffer(offering, locales)).also { if (it) showsExitOffer = true }
+            onClose = { acquired, eventOffering ->
+                if (exitOffer == null) surveyOffering = eventOffering
+                when {
+                    // Satın alan ya da alımını geri yükleyen kullanıcıya çıkış teklifi ve anket gösterilmez.
+                    acquired -> onDismiss()
+                    exitOffer == null && monaryo.claimExitOffer(offering, locales) -> showsExitOffer = true
+                    monaryo.claimExitSurvey(offering) -> showsSurvey = true
+                    else -> onDismiss()
+                }
             },
-            onDismiss = onDismiss,
             onError = onError,
         )
     }
+    if (showsSurvey) {
+        val survey = remember(offering, locales) { PaywallSurveyModel.create(offering, locales) }
+        val closeSurvey = {
+            showsSurvey = false
+            onDismiss()
+        }
+        if (survey == null) {
+            LaunchedEffect(Unit) { closeSurvey() }
+        } else {
+            val deviceLocaleTag = locales.firstOrNull()?.toLanguageTag() ?: Locale.getDefault().toLanguageTag()
+            ExitSurveySheet(
+                survey = survey,
+                onAnswer = { optionId ->
+                    monaryo.enqueuePaywallEvent(
+                        PaywallEventType.PAYWALL_SURVEY_RESPONSE,
+                        surveyOffering ?: offering,
+                        locale = deviceLocaleTag,
+                        surveyOption = optionId,
+                    )
+                },
+                onClosed = closeSurvey,
+            )
+        }
+    }
+}
+
+/** Çıkış anketi bu kapatmada sorulacaksa gösterildi diye işaretler (sıklık ve örnekleme cihazda; sözleşme 7.1). */
+internal fun Monaryo.claimExitSurvey(offering: Offering): Boolean {
+    val paywall = offering.paywall ?: return false
+    val survey = paywall.document?.exitSurvey ?: return false
+    return paywallState.claimExitSurvey(survey, paywall.id)
+}
+
+/**
+ * Çıkış anketinin alt sayfası. Seçenek ya da "Geç" sayfayı kapatır; sürükleyerek, dışına dokunarak ya da geri tuşuyla
+ * kapatmak "Geç" sayılır. [onAnswer] yalnız seçenek seçilince, [onClosed] sayfa kapanınca bir kez çağrılır.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExitSurveySheet(
+    survey: PaywallSurveyModel,
+    onAnswer: (String) -> Unit,
+    onClosed: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val colors = PaywallColors(survey.palette(isSystemInDarkTheme()))
+    val currentOnAnswer by rememberUpdatedState(onAnswer)
+    val currentOnClosed by rememberUpdatedState(onClosed)
+    var closing by remember { mutableStateOf(false) }
+    val questionFocus = remember { FocusRequester() }
+
+    fun close(optionId: String?) {
+        if (closing) return
+        closing = true
+        optionId?.let(currentOnAnswer)
+        scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnClosed() }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { close(null) },
+        sheetState = sheetState,
+        containerColor = colors.background,
+        contentColor = colors.text,
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides survey.layoutDirection) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .semantics { paneTitle = survey.question }
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+            ) {
+                Text(
+                    text = survey.question,
+                    color = colors.text,
+                    fontSize = 20.sp,
+                    lineHeight = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .focusRequester(questionFocus)
+                        .focusable()
+                        .semantics { heading() },
+                )
+                for ((id, label) in survey.options) {
+                    OutlinedButton(
+                        onClick = { close(id) },
+                        enabled = !closing,
+                        border = BorderStroke(1.dp, colors.border),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = colors.surface,
+                            contentColor = colors.text,
+                            disabledContainerColor = colors.surface,
+                            disabledContentColor = colors.text,
+                        ),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(text = label, fontSize = 16.sp, textAlign = TextAlign.Center)
+                    }
+                }
+                TextButton(
+                    onClick = { close(null) },
+                    enabled = !closing,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(text = survey.skip, color = colors.secondaryText, fontSize = 15.sp, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+    // Sayfa açılınca odak soruya gelir; ekran okuyucu önce soruyu okur.
+    LaunchedEffect(Unit) { runCatching { questionFocus.requestFocus() } }
 }
 
 /**
@@ -245,10 +384,10 @@ private fun PaywallScreen(
     monaryo: Monaryo,
     modifier: Modifier,
     edgeToEdge: Boolean,
+    handlesBack: Boolean,
     onPurchaseCompleted: (PurchaseResult) -> Unit,
     onRestoreCompleted: (CustomerInfo) -> Unit,
-    showExitOffer: () -> Boolean,
-    onDismiss: () -> Unit,
+    onClose: (acquired: Boolean, eventOffering: Offering) -> Unit,
     onError: (MonaryoException) -> Unit,
 ) {
     val countdown = remember(offering) {
@@ -290,12 +429,11 @@ private fun PaywallScreen(
         monaryo = monaryo,
         modifier = modifier,
         edgeToEdge = edgeToEdge,
-        handlesBack = onDismiss !== NoDismiss,
+        handlesBack = handlesBack,
         onSelectTab = { selectedTabId = it },
         onPurchaseCompleted = onPurchaseCompleted,
         onRestoreCompleted = onRestoreCompleted,
-        showExitOffer = showExitOffer,
-        onDismiss = onDismiss,
+        onClose = onClose,
         onError = onError,
     )
 }
@@ -329,8 +467,8 @@ private fun PaywallContent(
     onSelectTab: (String) -> Unit,
     onPurchaseCompleted: (PurchaseResult) -> Unit,
     onRestoreCompleted: (CustomerInfo) -> Unit,
-    showExitOffer: () -> Boolean,
-    onDismiss: () -> Unit,
+    /** Kullanıcı kapattı; çıkış teklifi, anket ya da kapanış kararı [PaywallHost]'tadır. */
+    onClose: (acquired: Boolean, eventOffering: Offering) -> Unit,
     onError: (MonaryoException) -> Unit,
 ) {
     val context = LocalContext.current
@@ -378,7 +516,7 @@ private fun PaywallContent(
     fun dismiss() {
         finished = true
         track(PaywallEventType.PAYWALL_CLOSE)
-        if (acquired || !showExitOffer()) onDismiss()
+        onClose(acquired, currentModel.offering)
     }
 
     // İşlem sürerken geri tuşu tüketilir ve yok sayılır; aksi halde kapatma düğmesiyle aynı akış çalışır.

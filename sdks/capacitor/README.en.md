@@ -18,7 +18,7 @@ Release history: [CHANGELOG.en.md](./CHANGELOG.en.md).
 | iOS | 16.0+ (the Capacitor 9 minimum; StoreKit 2). Swift Package Manager and CocoaPods |
 | Android | minSdk 26, compileSdk 37 (Capacitor 9 defaults), Java 21, AGP 9.4.1 |
 | Play Billing | 8.3.0, kotlinx-coroutines 1.9.0, Jetpack Compose BOM 2025.06.01 (native paywall), activity-compose 1.8.2 (modal presentation), Tink 1.24.0 (Ed25519) |
-| Web | `@monaryo/sdk` ^1.4.2 (peer dependency) |
+| Web | `@monaryo/sdk` ^1.5.0 (peer dependency) |
 
 ## Installation
 
@@ -94,6 +94,29 @@ Purchase order: store purchase → Monaryo verification (`POST /sdk/v1/purchases
 transaction (on Apple, `Transaction.finish()` only after Monaryo returns `200`). A package comes only from the
 `getOfferings()` result; the native side looks the package up again in its own list, and no product ID or
 price is accepted from JS. A second purchase at the same time is rejected with `purchase_in_progress`.
+
+## In-app web checkout (1.5.0)
+
+Sell a package through your own payment provider (Stripe, Paddle, iyzico) instead of the store and skip the store commission.
+In the console turn on **Web payments → Settings → In-app web checkout** and pick the countries (an empty list means every
+country).
+
+```ts
+if (await Monaryo.isWebPurchaseAvailable(pkg)) {
+  // Show the "Buy on the web" button
+  const info = await Monaryo.purchaseOnWeb(pkg);
+  // With a coupon (1.5.0): await Monaryo.purchaseOnWeb(pkg, 'SUMMER25');
+}
+```
+
+- `couponCode` (1.5.0) is optional: a coupon code defined in the console; whitespace is trimmed and an empty code is not sent. A coupon
+  that cannot be applied opens no payment page and fails with a `coupon_…` code (e.g. `coupon_invalid`, `coupon_expired`,
+  `coupon_not_applicable`). On the web the `@monaryo/sdk` web checkout is used.
+- The page opens inside the app (Safari view on iOS, Custom Tab on Android); once paid the up-to-date `CustomerInfo` is returned.
+- Closed without paying: `purchase_cancelled`; setting off: `web_checkout_not_allowed`; storefront country not selected:
+  `web_checkout_country_not_allowed`; the provider did not complete the payment: `checkout_failed`.
+- Store rules differ by country (for example the App Store allows external links in the US). Choosing where to offer it is your
+  responsibility.
 
 ## Web purchase link (redemption code)
 
@@ -409,6 +432,7 @@ await Monaryo.purchasePackage(pkg, { web: { checkout: 'popup', buyer: { email: '
 - The origins of return URLs must be in the allowed list in the console. Arriving at the return URL is not proof of payment;
   the result is read from the server. Repeating an unfinished payment, or one that hit a network error, does not open a new session.
 - iyzico requires buyer information; missing fields are in the `fields` of the `buyer_required` error.
+- Coupon (1.5.0): `purchasePackage(pkg, { web: { couponCode: 'SUMMER25' } })`; a coupon that cannot be applied fails with a `coupon_…` code.
 - `presentCustomerCenter({ getWebManagementUrl })` gets the management address of the web subscription from your server. The
   address can only be created with the secret key (`createManagementSession` in `@monaryo/sdk/server`); **never put the secret
   key (`msk_`) in the app**.
@@ -449,7 +473,9 @@ const center = await Monaryo.presentCustomerCenter({ supportEmail: 'support@exam
   languages fall back to English); the light/dark theme and accessibility come from the native SDKs. `supportUrl` must be `https`.
 
 Countdown, video, carousel, plan tabs, conditional visibility and exit offer (1.4.0) are set up in the console; the app needs no code.
-If the exit offer is shown, the result is returned when the second screen closes. If your texts use `{{custom.name}}`, provide the
+If the exit offer is shown, the result is returned when the second screen closes. The exit survey (1.5.0) is also set up in the
+console: if the document has an `exitSurvey`, the native paywall (iOS, Android) and the DOM paywall on the web ask "why?" when closed
+without a purchase and send the `paywall_survey_response` event; the result is returned once when the survey closes. If your texts use `{{custom.name}}`, provide the
 values before showing the paywall; the document's default text is used for the others. Values are plain text (at most 200
 characters), kept in memory only, never sent to the server, and cleared by `logOut`:
 

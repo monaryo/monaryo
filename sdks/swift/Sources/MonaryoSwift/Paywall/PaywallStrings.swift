@@ -6,6 +6,8 @@ struct PaywallStrings: Sendable, Equatable {
     let playVideo: String
     let pauseVideo: String
     let close: String
+    /// Çıkış anketinde yanıt vermeden geçen düğme.
+    let surveySkip: String
     /// Paywall çizilemediğinde gösterilen ileti.
     let unavailable: String
     let purchaseFailed: String

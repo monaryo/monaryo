@@ -224,6 +224,21 @@ final class MonaryoKMPChannel: @unchecked Sendable {
             core.logOut(promise: promise)
         case "redeemWebPurchase":
             core.redeemWebPurchase(codeOrUrl: args.string("codeOrUrl") ?? "", promise: promise)
+        case "purchaseOnWeb", "isWebPurchaseAvailable":
+            guard let offering = args.string("offeringIdentifier"), let package = args.string("packageIdentifier") else {
+                promise.reject(MonaryoKMPFailure(code: "product_not_available", message: "offeringIdentifier ve packageIdentifier zorunludur."))
+                return
+            }
+            if method == "purchaseOnWeb" {
+                core.purchaseOnWeb(
+                    offeringIdentifier: offering,
+                    packageIdentifier: package,
+                    couponCode: args.string("couponCode"),
+                    promise: promise
+                )
+            } else {
+                core.isWebPurchaseAvailable(offeringIdentifier: offering, packageIdentifier: package, promise: promise)
+            }
         case "getWallet":
             core.getWallet(promise: promise)
         case "getWalletTransactions":

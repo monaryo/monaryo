@@ -59,6 +59,34 @@ export const MonaryoErrorCode = {
   RedemptionCodeExpired: 'redemption_code_expired',
   /** Web satın alması başka bir kullanıcıya bağlanmış. */
   RedemptionCodeUsed: 'redemption_code_used',
+  /** Uygulamadan web ödemesi bu uygulamada kapalı (sözleşme 3.11.7). */
+  WebCheckoutNotAllowed: 'web_checkout_not_allowed',
+  /** Uygulamadan web ödemesi bu mağaza ülkesinde kapalı (sözleşme 3.11.7). */
+  WebCheckoutCountryNotAllowed: 'web_checkout_country_not_allowed',
+  /** Web ödemesi sağlayıcıda tamamlanmadı (sözleşme 3.11.5). */
+  CheckoutFailed: 'checkout_failed',
+  /** Kupon yok ya da kapalı (sözleşme 3.11.2, 1.5.0). */
+  CouponInvalid: 'coupon_invalid',
+  /** Kupon geçerlilik aralığı dışında. */
+  CouponExpired: 'coupon_expired',
+  /** Kuponun toplam kullanım sınırı doldu. */
+  CouponLimitReached: 'coupon_limit_reached',
+  /** Kuponun kişi başı kullanım sınırı doldu. */
+  CouponCustomerLimit: 'coupon_customer_limit',
+  /** Kupon bu ürüne uygulanamaz. */
+  CouponNotApplicable: 'coupon_not_applicable',
+  /** Kuponun para birimi ürünün fiyatıyla eşleşmiyor. */
+  CouponCurrencyMismatch: 'coupon_currency_mismatch',
+  /** Kupon indirimi fiyattan büyük. */
+  CouponAmountTooHigh: 'coupon_amount_too_high',
+  /** Ödeme sağlayıcısı bu kuponu desteklemiyor (ör. iyzico aboneliği). */
+  CouponProviderUnsupported: 'coupon_provider_unsupported',
+  /** Çok dönemli indirim bu planda uygulanamaz. */
+  CouponDurationUnsupported: 'coupon_duration_unsupported',
+  /** Denemeli planda yalnız sürekli indirim uygulanır. */
+  CouponTrialUnsupported: 'coupon_trial_unsupported',
+  /** Sağlayıcı anahtarının kupon yazma izni yok. */
+  CouponProviderPermission: 'coupon_provider_permission',
 
   // İstemci kodları.
   ConfigurationError: 'configuration_error',

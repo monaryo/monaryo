@@ -4,6 +4,22 @@ Notable changes to the Monaryo Unity SDK (`com.monaryo.unity`) are recorded in t
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `IsWebPurchaseAvailableAsync(package)`, `PurchaseOnWebAsync(package)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Coupon (1.5.0, contract 3.11.2): `PurchaseOnWebAsync(package, couponCode)` passes the code to the native SDK; on the web checkout in the
+  Editor, desktop and WebGL `PurchaseOptions.CouponCode` is added to the checkout session request. Whitespace is trimmed and an empty code is
+  not sent. A coupon that cannot be applied opens no payment page; `MonaryoErrorCode` includes the coupon codes (`CouponInvalid`,
+  `CouponExpired`, `CouponLimitReached`, `CouponCustomerLimit`, `CouponNotApplicable`, `CouponCurrencyMismatch`, `CouponAmountTooHigh`,
+  `CouponProviderUnsupported`, `CouponDurationUnsupported`, `CouponTrialUnsupported`, `CouponProviderPermission`).
+- Exit survey (1.5.0, contract 7.1): `PresentPaywallAsync` opens the native paywall on iOS and Android, so if the document has an `exitSurvey`
+  the survey is asked automatically and the native SDK sends the `paywall_survey_response` event; no extra code is needed. The result is
+  returned once when the survey closes.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

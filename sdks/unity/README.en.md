@@ -24,13 +24,13 @@ purchases, unlocking entitlements and listeners can be tried with the real serve
 Package Manager > **Add package from git URL…**:
 
 ```
-https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2
+https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.5.0
 ```
 
 or `Packages/manifest.json`:
 
 ```json
-{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2" } }
+{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.5.0" } }
 ```
 
 Then, in Player Settings, **iOS > Target minimum iOS Version ≥ 15.0** and **Android > Minimum API Level ≥ 24** must be
@@ -141,6 +141,30 @@ A package comes only from the `GetOfferingsAsync()` result; the native side look
 price is accepted from C#. On Apple, `Transaction.finish()` is called only after Monaryo returns `200`.
 A sample paywall is in `Samples~/Paywall` (Package Manager > Samples > Import).
 
+## In-app web checkout (1.5.0)
+
+Sell a package through your own payment provider (Stripe, Paddle, iyzico) instead of the store and skip the store commission.
+In the console turn on **Web payments → Settings → In-app web checkout** and pick the countries (an empty list means every
+country).
+
+```csharp
+if (await Monaryo.IsWebPurchaseAvailableAsync(package))
+{
+    // Show the "Buy on the web" button
+    var info = await Monaryo.PurchaseOnWebAsync(package);
+    // With a coupon (1.5.0): await Monaryo.PurchaseOnWebAsync(package, "SUMMER25");
+}
+```
+
+- `couponCode` (1.5.0) is optional: a coupon code defined in the console; whitespace is trimmed and an empty code is not sent. A coupon
+  that cannot be applied opens no payment page and fails with a `MonaryoException` carrying a `coupon_…` code (e.g.
+  `MonaryoErrorCode.CouponInvalid`, `CouponExpired`, `CouponNotApplicable`).
+- The page opens inside the app (Safari view on iOS, Custom Tab on Android); once paid the up-to-date `CustomerInfo` is returned.
+- Closed without paying: `purchase_cancelled`; setting off: `web_checkout_not_allowed`; storefront country not selected:
+  `web_checkout_country_not_allowed`; the provider did not complete the payment: `checkout_failed`.
+- Store rules differ by country (for example the App Store allows external links in the US). Choosing where to offer it is your
+  responsibility.
+
 ## Web purchase link (redemption code)
 
 A buyer who pays through a purchase link without an identity sees a single-use code and a button that opens your app on the payment result
@@ -224,7 +248,9 @@ await Monaryo.PresentCustomerCenterAsync(new CustomerCenterOptions { SupportEmai
   `presentation_unavailable` error. In these environments, draw the paywall with Unity UI (`Samples~/Paywall`).
 
 Countdown, video, carousel, plan tabs, conditional visibility and exit offer (1.4.0) are set up in the console; the app needs no code.
-If the exit offer is shown, the result is returned when the second screen closes. If your texts use `{{custom.name}}`, provide the
+If the exit offer is shown, the result is returned when the second screen closes. The exit survey (1.5.0) is also set up in the
+console: if the document has an `exitSurvey`, the native paywall on iOS and Android asks "why?" in a bottom sheet when closed without a
+purchase and sends the `paywall_survey_response` event; the result is returned once when the survey closes. If your texts use `{{custom.name}}`, provide the
 values before showing the paywall; the document's default text is used for the others. Values are plain text (at most 200
 characters), kept in memory only, never sent to the server, and cleared by `LogOutAsync`:
 
@@ -517,6 +543,8 @@ show their pages there; use `Popup`.
   payment even if the network drops or the app closes. `LogOutAsync` deletes this record.
 - **Buyer details (iyzico):** `PurchaseOptions.Buyer` is only forwarded to the provider and is not stored on the device or by Monaryo.
   If details are missing, the `Fields` of the `buyer_required` error list them.
+- **Coupon (1.5.0):** `new PurchaseOptions { CouponCode = "SUMMER25" }` adds the code to the checkout session request (trimmed, omitted when
+  empty); a coupon that cannot be applied opens no session and fails with a `coupon_…` code.
 - **Store rule:** in iOS and Android apps digital products must be sold with the store's own purchase; builds submitted to the Mac App
   Store are subject to the same rule. No setting makes the SDK start a web payment in iOS and Android players.
 - **Subscription management:** the URL for cancelling a web subscription and updating the card is opened by **your server**

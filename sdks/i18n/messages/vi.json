@@ -16,6 +16,7 @@
     "errorMessage": "Hãy kiểm tra kết nối rồi thử lại.",
     "retry": "Thử lại",
     "close": "Đóng",
+    "surveySkip": "Bỏ qua",
     "ok": "OK",
     "statusActive": "Đang hoạt động",
     "statusGracePeriod": "Sự cố thanh toán (thời gian gia hạn)",

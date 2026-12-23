@@ -16,6 +16,7 @@
     "errorMessage": "Comprueba tu conexión e inténtalo de nuevo.",
     "retry": "Reintentar",
     "close": "Cerrar",
+    "surveySkip": "Omitir",
     "ok": "Aceptar",
     "statusActive": "Activa",
     "statusGracePeriod": "Problema de pago (periodo de gracia)",

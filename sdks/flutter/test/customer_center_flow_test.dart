@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:monaryo_flutter/monaryo_flutter.dart';
@@ -462,6 +464,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened.single, CustomerCenterRenderModel.appleRefundUrl);
     });
+
+    testWidgets(
+      "iOS'ta iade StoreKit ekranıyla açılır; açılamazsa Apple sayfası",
+      (WidgetTester tester) async {
+        const MethodChannel refund = MethodChannel(
+          'com.monaryo.flutter/refund',
+        );
+        final TestDefaultBinaryMessenger messenger =
+            tester.binding.defaultBinaryMessenger;
+        final List<Object?> calls = <Object?>[];
+        Object? reply = 'success';
+        messenger.setMockMethodCallHandler(refund, (MethodCall call) async {
+          calls.add(call.arguments);
+          final Object? value = reply;
+          if (value is PlatformException) throw value;
+          return value;
+        });
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => messenger.setMockMethodCallHandler(refund, null));
+        final List<Uri> opened = await open(tester);
+        Future<void> skipToStore() async {
+          await tester.tap(find.text('İade iste'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('İade istemeye devam et'));
+          await tester.runAsync(settle);
+          await tester.pumpAndSettle();
+        }
+
+        await skipToStore();
+        expect(calls, <Object?>[
+          <Object?, Object?>{'productId': _product},
+        ]);
+        expect(opened, isEmpty);
+
+        reply = PlatformException(code: 'store_error');
+        await skipToStore();
+        expect(calls, hasLength(2));
+        expect(opened, <Uri>[CustomerCenterRenderModel.appleRefundUrl]);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
 
     testWidgets('ayar yoksa (eski sunucu) ekran değişmez', (
       WidgetTester tester,

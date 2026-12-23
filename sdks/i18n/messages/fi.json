@@ -16,6 +16,7 @@
     "errorMessage": "Tarkista yhteys ja yritä uudelleen.",
     "retry": "Yritä uudelleen",
     "close": "Sulje",
+    "surveySkip": "Ohita",
     "ok": "OK",
     "statusActive": "Aktiivinen",
     "statusGracePeriod": "Maksuongelma (lisäaika)",

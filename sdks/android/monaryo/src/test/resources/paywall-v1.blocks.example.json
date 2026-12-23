@@ -17,6 +17,19 @@
       "days": 7
     }
   },
+  "exitSurvey": {
+    "questionKey": "surveyQuestion",
+    "options": [
+      { "id": "too_expensive", "labelKey": "surveyTooExpensive" },
+      { "id": "just_looking", "labelKey": "surveyJustLooking" },
+      { "id": "missing_feature", "labelKey": "surveyMissingFeature" }
+    ],
+    "sampleRate": 50,
+    "frequency": {
+      "type": "days",
+      "days": 7
+    }
+  },
   "theme": {
     "light": {
       "background": "#FFFFFF",
@@ -203,6 +216,10 @@
   ],
   "strings": {
     "tr": {
+      "surveyQuestion": "Neden vazgeçtiniz?",
+      "surveyTooExpensive": "Fiyat yüksek",
+      "surveyJustLooking": "Sadece bakıyorum",
+      "surveyMissingFeature": "Aradığım özellik yok",
       "title": "{{custom.firstName}}, Premium'a geç",
       "nameDefault": "Merhaba",
       "subtitle": "Plan seç, istediğin zaman iptal et.",
@@ -228,6 +245,10 @@
       "close": "Kapat"
     },
     "en": {
+      "surveyQuestion": "Why are you leaving?",
+      "surveyTooExpensive": "Too expensive",
+      "surveyJustLooking": "Just looking",
+      "surveyMissingFeature": "Missing a feature",
       "title": "{{custom.firstName}}, go Premium",
       "nameDefault": "Hello",
       "subtitle": "Pick a plan, cancel anytime.",
@@ -253,6 +274,10 @@
       "close": "Close"
     },
     "ar": {
+      "surveyQuestion": "لماذا تغادر؟",
+      "surveyTooExpensive": "السعر مرتفع",
+      "surveyJustLooking": "أتصفح فقط",
+      "surveyMissingFeature": "ميزة غير متوفرة",
       "title": "{{custom.firstName}}، انتقل إلى بريميوم",
       "nameDefault": "مرحبًا",
       "subtitle": "اختر خطة وألغِ في أي وقت.",

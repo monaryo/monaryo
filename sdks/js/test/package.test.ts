@@ -13,7 +13,7 @@ describe('paket çıktıları', () => {
     assert.equal(typeof client.MonaryoError, 'function');
     assert.equal(typeof server.MonaryoServer, 'function');
     assert.equal(typeof server.verifyWebhook, 'function');
-    assert.equal(client.SDK_VERSION, '1.4.2');
+    assert.equal(client.SDK_VERSION, '1.5.0');
   });
 
   it('paywall dışa aktarımları iki çıktıda da bulunur', async () => {

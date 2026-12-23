@@ -603,7 +603,8 @@ export class Monaryo {
    *
    * @throws {MonaryoError} Paketin web fiyatı yoksa `store_not_available`; vazgeçilirse `purchase_cancelled`; ödeme süresi
    *   içinde sonuçlanmazsa `payment_pending`; ödeme başarısızsa `store_error`; sunucu kodları `buyer_required`,
-   *   `already_subscribed`, `return_url_not_allowed`, `web_payments_not_configured`. Test Store'da
+   *   `already_subscribed`, `return_url_not_allowed`, `web_payments_not_configured`; `options.couponCode` uygulanamazsa
+   *   `coupon_…` kodları (ör. `coupon_invalid`, `coupon_expired`, `coupon_not_applicable`). Test Store'da
    *   `product_not_available` ve `test_store_disabled`.
    */
   purchase(pkg: Package, options: PurchaseOptions = {}): Promise<PurchaseResult> {

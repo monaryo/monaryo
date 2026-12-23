@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 import '../errors.dart';
 import '../logging.dart';
 import 'json.dart';
+import 'offerings.dart' show PaywallExitOfferFrequency;
 
 /// Paywall paletindeki renkler (`theme.light` / `theme.dark`).
 class PaywallPalette {
@@ -805,6 +806,84 @@ class PaywallTabsComponent extends PaywallComponent {
   final String defaultTabId;
 }
 
+/// Çıkış anketindeki tek seçenek.
+class PaywallExitSurveyOption {
+  /// Yeni bir [PaywallExitSurveyOption] oluşturur.
+  const PaywallExitSurveyOption({required this.id, required this.labelKey});
+
+  /// Olayda `surveyOption` olarak gönderilen kimlik.
+  final String id;
+
+  /// Seçenek metninin anahtarı.
+  final String labelKey;
+}
+
+/// Kullanıcı satın almadan kapatınca sorulan "neden?" sorusu (`exitSurvey`).
+class PaywallExitSurvey {
+  /// Yeni bir [PaywallExitSurvey] oluşturur.
+  const PaywallExitSurvey({
+    required this.questionKey,
+    required this.options,
+    this.sampleRate = 100,
+    this.frequency,
+  });
+
+  static final RegExp _optionId = RegExp(r'^[a-z][a-z0-9_]{0,31}$');
+
+  /// Değer kullanılabilir bir anketse çözer; aksi halde `null` döner. Anket
+  /// isteğe bağlı olduğundan bozuk anket belgeyi geçersiz kılmaz, yalnız
+  /// sorulmaz. Tanınmayan sıklıkta da sınır bilinemeyeceğinden sorulmaz.
+  static PaywallExitSurvey? tryParse(Object? value) {
+    if (value is! Map) return null;
+    final Object? questionKey = value['questionKey'];
+    final Object? rawOptions = value['options'];
+    if (questionKey is! String || questionKey.isEmpty || rawOptions is! List) {
+      return null;
+    }
+    final List<PaywallExitSurveyOption> options = <PaywallExitSurveyOption>[];
+    final Set<String> ids = <String>{};
+    for (final Object? option in rawOptions) {
+      if (option case {
+        'id': final String id,
+        'labelKey': final String labelKey,
+      } when _optionId.hasMatch(id) && labelKey.isNotEmpty && ids.add(id)) {
+        options.add(PaywallExitSurveyOption(id: id, labelKey: labelKey));
+      }
+    }
+    if (options.length < 2) return null;
+    final Object? sampleRate = value['sampleRate'] ?? 100;
+    if (sampleRate is! num ||
+        sampleRate != sampleRate.roundToDouble() ||
+        sampleRate < 1 ||
+        sampleRate > 100) {
+      return null;
+    }
+    PaywallExitOfferFrequency? frequency;
+    if (value['frequency'] != null) {
+      frequency = PaywallExitOfferFrequency.tryParse(value['frequency']);
+      if (frequency == null) return null;
+    }
+    return PaywallExitSurvey(
+      questionKey: questionKey,
+      options: List<PaywallExitSurveyOption>.unmodifiable(options),
+      sampleRate: sampleRate.toInt(),
+      frequency: frequency,
+    );
+  }
+
+  /// Soru metninin anahtarı.
+  final String questionKey;
+
+  /// Seçenekler (gösterim sırasıyla).
+  final List<PaywallExitSurveyOption> options;
+
+  /// Uygun kapatmaların yüzde kaçında sorulacağı (1–100).
+  final int sampleRate;
+
+  /// Gösterim sıklığı; `null` ise her uygun kapatmada sorulur.
+  final PaywallExitOfferFrequency? frequency;
+}
+
 /// `contracts/paywall-v1.json` şemasına uyan paywall belgesi.
 class PaywallDocument {
   /// Yeni bir [PaywallDocument] oluşturur.
@@ -816,6 +895,7 @@ class PaywallDocument {
     required this.components,
     this.closeButton = true,
     this.variables = const <String, String>{},
+    this.exitSurvey,
   });
 
   /// SDK'nın çizebildiği en yüksek şema sürümü.
@@ -876,6 +956,7 @@ class PaywallDocument {
         components: List<PaywallComponent>.unmodifiable(components),
         closeButton: Json.boolean(json, 'closeButton', fallback: true),
         variables: _variables(json['variables']),
+        exitSurvey: PaywallExitSurvey.tryParse(json['exitSurvey']),
       );
     } on MonaryoException catch (e) {
       if (e.code == MonaryoErrorCode.paywallInvalidDocument) rethrow;
@@ -938,6 +1019,9 @@ class PaywallDocument {
   /// Özel değişken adı → varsayılan metnin anahtarı. Metinlerde
   /// `{{custom.ad}}` olarak kullanılır.
   final Map<String, String> variables;
+
+  /// Çıkış anketi; belgede yoksa `null`.
+  final PaywallExitSurvey? exitSurvey;
 
   /// Geri sayım bileşeni; yoksa `null`.
   PaywallCountdownComponent? get countdown =>

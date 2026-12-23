@@ -60,6 +60,8 @@ internal class PaywallSdkStrings private constructor(
     /** Video düğmesinin erişilebilirlik etiketleri. */
     val playVideo: String,
     val pauseVideo: String,
+    /** Çıkış anketindeki "Geç" düğmesi. */
+    val surveySkip: String,
     /** "1 gün"; [period] tek birimde sayıyı yazmadığından geri sayım için ayrıdır. */
     private val oneDay: String,
 ) {
@@ -85,6 +87,7 @@ internal class PaywallSdkStrings private constructor(
             processing: String,
             playVideo: String,
             pauseVideo: String,
+            surveySkip: String,
         ) = PaywallSdkStrings(
             singular = PeriodUnit.entries.zip(names).toMap(),
             plural = forms::format,
@@ -93,6 +96,7 @@ internal class PaywallSdkStrings private constructor(
             processing = processing,
             playVideo = playVideo,
             pauseVideo = pauseVideo,
+            surveySkip = surveySkip,
             oneDay = forms.one?.let { forms.format(1, PeriodUnit.DAY) } ?: "1 ${names[PeriodUnit.DAY.ordinal]}",
         )
 
@@ -104,6 +108,7 @@ internal class PaywallSdkStrings private constructor(
             processing: String,
             playVideo: String,
             pauseVideo: String,
+            surveySkip: String,
             oneDay: String,
         ) = PaywallSdkStrings(
             singular = PeriodUnit.entries.zip(singular).toMap(),
@@ -113,6 +118,7 @@ internal class PaywallSdkStrings private constructor(
             processing = processing,
             playVideo = playVideo,
             pauseVideo = pauseVideo,
+            surveySkip = surveySkip,
             oneDay = oneDay,
         )
 
@@ -126,6 +132,7 @@ internal class PaywallSdkStrings private constructor(
                 "Processing",
                 "Play video",
                 "Pause video",
+                "Skip",
                 "1 day",
             ),
             "tr" to simple(
@@ -136,6 +143,7 @@ internal class PaywallSdkStrings private constructor(
                 "İşleniyor",
                 "Videoyu oynat",
                 "Videoyu duraklat",
+                "Geç",
                 "1 gün",
             ),
             "de" to simple(
@@ -146,6 +154,7 @@ internal class PaywallSdkStrings private constructor(
                 "Wird verarbeitet",
                 "Video abspielen",
                 "Video pausieren",
+                "Überspringen",
                 "1 Tag",
             ),
             "fr" to simple(
@@ -156,6 +165,7 @@ internal class PaywallSdkStrings private constructor(
                 "Traitement en cours",
                 "Lire la vidéo",
                 "Mettre la vidéo en pause",
+                "Passer",
                 "1 jour",
             ),
             "es" to simple(
@@ -166,6 +176,7 @@ internal class PaywallSdkStrings private constructor(
                 "Procesando",
                 "Reproducir vídeo",
                 "Pausar vídeo",
+                "Omitir",
                 "1 día",
             ),
             "it" to simple(
@@ -176,6 +187,7 @@ internal class PaywallSdkStrings private constructor(
                 "Elaborazione in corso",
                 "Riproduci video",
                 "Metti in pausa il video",
+                "Salta",
                 "1 giorno",
             ),
             "pt" to simple(
@@ -186,6 +198,7 @@ internal class PaywallSdkStrings private constructor(
                 "Processando",
                 "Reproduzir vídeo",
                 "Pausar vídeo",
+                "Pular",
                 "1 dia",
             ),
             "nl" to simple(
@@ -196,6 +209,7 @@ internal class PaywallSdkStrings private constructor(
                 "Bezig met verwerken",
                 "Video afspelen",
                 "Video pauzeren",
+                "Overslaan",
                 "1 dag",
             ),
             // Rusçada çoğul çekim kuralı yerine kısaltmalar kullanılır (sayıdan bağımsız doğru biçim).
@@ -207,6 +221,7 @@ internal class PaywallSdkStrings private constructor(
                 "Обработка",
                 "Воспроизвести видео",
                 "Приостановить видео",
+                "Пропустить",
                 "1 дн.",
             ),
             "ja" to simple(
@@ -217,6 +232,7 @@ internal class PaywallSdkStrings private constructor(
                 "処理中",
                 "動画を再生",
                 "動画を一時停止",
+                "スキップ",
                 "1日",
             ),
             "zh" to simple(
@@ -227,6 +243,7 @@ internal class PaywallSdkStrings private constructor(
                 "正在处理",
                 "播放视频",
                 "暂停视频",
+                "跳过",
                 "1天",
             ),
             "ko" to simple(
@@ -237,6 +254,7 @@ internal class PaywallSdkStrings private constructor(
                 "처리 중",
                 "동영상 재생",
                 "동영상 일시중지",
+                "건너뛰기",
                 "1일",
             ),
             "ar" to PaywallSdkStrings(
@@ -252,6 +270,7 @@ internal class PaywallSdkStrings private constructor(
                 processing = "جارٍ المعالجة",
                 playVideo = "تشغيل الفيديو",
                 pauseVideo = "إيقاف الفيديو مؤقتًا",
+                surveySkip = "تخطٍّ",
                 oneDay = "يوم واحد",
             ),
         )

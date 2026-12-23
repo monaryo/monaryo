@@ -16,6 +16,7 @@
     "errorMessage": "Controlla la connessione e riprova.",
     "retry": "Riprova",
     "close": "Chiudi",
+    "surveySkip": "Salta",
     "ok": "OK",
     "statusActive": "Attivo",
     "statusGracePeriod": "Problema di pagamento (periodo di tolleranza)",

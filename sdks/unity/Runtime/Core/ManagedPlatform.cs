@@ -214,6 +214,22 @@ namespace MonaryoSdk
             return await GetCustomerInfoAsync(true);
         }
 
+        /// <summary>Bu ortamda her satın alma zaten web ödemesidir; Test Store'da web ödemesi yoktur (sözleşme 3.11.7).</summary>
+        public async Task<string> PurchasePackageOnWebAsync(string offeringIdentifier, string packageIdentifier, string couponCode)
+        {
+            if (_useTestStore)
+            {
+                throw new MonaryoException(MonaryoErrorCode.UnsupportedPlatform, "Monaryo: Test Store web ödemesi açmaz.");
+            }
+            var options = couponCode == null ? null : new PurchaseOptions { CouponCode = couponCode };
+            var result = Json.Parse(await PurchaseOnWebAsync(offeringIdentifier, packageIdentifier, options, CancellationToken.None))
+                as IDictionary<string, object>;
+            return Json.Serialize(result?["customerInfo"]);
+        }
+
+        public Task<bool> IsWebPurchaseAvailableAsync(string offeringIdentifier, string packageIdentifier) =>
+            Task.FromResult(!_useTestStore && _checkouts != null);
+
         /// <summary>Aynı kullanıcı için tekrarı başarılı olduğundan ağ hatasında yinelemek güvenlidir.</summary>
         public async Task<string> RedeemWebPurchaseAsync(string code)
         {

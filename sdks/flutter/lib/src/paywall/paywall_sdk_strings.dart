@@ -17,6 +17,7 @@ class PaywallSdkStrings {
     required this.unavailable,
     required this.close,
     required this.cancelCheckout,
+    required this.surveySkip,
     Map<String, List<String>>? forms,
   }) : _forms = forms;
 
@@ -53,6 +54,9 @@ class PaywallSdkStrings {
 
   /// Süren web ödemesinden vazgeçme düğmesi.
   final String cancelCheckout;
+
+  /// Çıkış anketini yanıtlamadan kapatan düğme.
+  final String surveySkip;
 
   /// Dönemi metne çevirir: tek birimde yalnız birim adı (`yıl`, `month`),
   /// birden çok birimde sayıyla birlikte (`3 ay`, `3 months`).
@@ -110,6 +114,7 @@ class PaywallSdkStrings {
       unavailable: 'Bu teklif şu anda gösterilemiyor.',
       close: 'Kapat',
       cancelCheckout: 'Ödemeden vazgeç',
+      surveySkip: 'Geç',
     ),
     'en': PaywallSdkStrings._(
       languageCode: 'en',
@@ -125,6 +130,7 @@ class PaywallSdkStrings {
       unavailable: 'This offer can’t be shown right now.',
       close: 'Close',
       cancelCheckout: 'Cancel payment',
+      surveySkip: 'Skip',
     ),
     'de': PaywallSdkStrings._(
       languageCode: 'de',
@@ -143,6 +149,7 @@ class PaywallSdkStrings {
       unavailable: 'Dieses Angebot kann gerade nicht angezeigt werden.',
       close: 'Schließen',
       cancelCheckout: 'Zahlung abbrechen',
+      surveySkip: 'Überspringen',
     ),
     'fr': PaywallSdkStrings._(
       languageCode: 'fr',
@@ -159,6 +166,7 @@ class PaywallSdkStrings {
       unavailable: 'Cette offre ne peut pas être affichée pour le moment.',
       close: 'Fermer',
       cancelCheckout: 'Annuler le paiement',
+      surveySkip: 'Passer',
     ),
     'es': PaywallSdkStrings._(
       languageCode: 'es',
@@ -174,6 +182,7 @@ class PaywallSdkStrings {
       unavailable: 'Esta oferta no se puede mostrar en este momento.',
       close: 'Cerrar',
       cancelCheckout: 'Cancelar el pago',
+      surveySkip: 'Omitir',
     ),
     'it': PaywallSdkStrings._(
       languageCode: 'it',
@@ -190,6 +199,7 @@ class PaywallSdkStrings {
       unavailable: 'Questa offerta non può essere mostrata al momento.',
       close: 'Chiudi',
       cancelCheckout: 'Annulla il pagamento',
+      surveySkip: 'Salta',
     ),
     'pt': PaywallSdkStrings._(
       languageCode: 'pt',
@@ -206,6 +216,7 @@ class PaywallSdkStrings {
       unavailable: 'Esta oferta não pode ser exibida no momento.',
       close: 'Fechar',
       cancelCheckout: 'Cancelar pagamento',
+      surveySkip: 'Pular',
     ),
     'ar': PaywallSdkStrings._(
       languageCode: 'ar',
@@ -220,6 +231,7 @@ class PaywallSdkStrings {
       unavailable: 'لا يمكن عرض هذا العرض الآن.',
       close: 'إغلاق',
       cancelCheckout: 'إلغاء الدفع',
+      surveySkip: 'تخطٍّ',
     ),
   };
 }

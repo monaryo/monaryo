@@ -203,6 +203,7 @@ function swiftPaywall() {
     playVideo: 'playVideo',
     pauseVideo: 'pauseVideo',
     close: 'close',
+    surveySkip: 'surveySkip',
     unavailable: 'paywallUnavailable',
     purchaseFailed: 'purchaseFailed',
     restoreFailed: 'restoreFailed',
@@ -291,6 +292,7 @@ ${forms}            ),
             processing = ${kotlinString(s.processing)},
             playVideo = ${kotlinString(s.playVideo)},
             pauseVideo = ${kotlinString(s.pauseVideo)},
+            surveySkip = ${kotlinString(s.surveySkip)},
         )`;
   };
   return `// ${HEADER}
@@ -499,6 +501,7 @@ ${forms.join('\n')}
     unavailable: ${dartString(s.paywallUnavailable)},
     close: ${dartString(s.close)},
     cancelCheckout: ${dartString(s.cancelPayment)},
+    surveySkip: ${dartString(s.surveySkip)},
   ),`;
   };
   return `// ${HEADER}
@@ -512,6 +515,21 @@ ${languages.map(entry).join('\n')}
 `;
 }
 
+// JS paywall çizicisinin SDK metinleri (belgede olmayanlar); arayüz ve seçim işlevi paywall-sdk-strings.ts içindedir.
+function jsPaywall() {
+  const entry = (lang) => `  ${lang}: { surveySkip: ${JSON.stringify(messages[lang].strings.surveySkip).replaceAll("'", "\\'").replace(/^"|"$/g, "'")} },`;
+  return `// ${HEADER}
+import type { PaywallSdkStrings } from './paywall-sdk-strings.js';
+
+export type PaywallSdkLocale =
+${LANGUAGES.map((lang) => `  | '${lang}'`).join('\n')};
+
+export const PAYWALL_SDK_STRINGS: Readonly<Record<PaywallSdkLocale, Readonly<PaywallSdkStrings>>> = {
+${LANGUAGES.map(entry).join('\n')}
+};
+`;
+}
+
 validate();
 
 const android = 'android/monaryo/src/main/kotlin/com/monaryo/internal';
@@ -521,6 +539,7 @@ const outputs = {
   [`${android}/CustomerCenterTranslations.kt`]: androidCustomerCenter(),
   [`${android}/PaywallTranslations.kt`]: androidPaywall(),
   'js/src/customer-center-translations.ts': jsCustomerCenter(),
+  'js/src/paywall-sdk-translations.ts': jsPaywall(),
   'flutter/lib/src/customer_center/customer_center_translations.dart': flutterCustomerCenter(),
   'flutter/lib/src/paywall/paywall_sdk_translations.dart': flutterPaywall(),
 };

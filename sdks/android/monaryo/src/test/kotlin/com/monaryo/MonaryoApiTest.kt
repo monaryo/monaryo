@@ -25,7 +25,7 @@ class MonaryoApiTest {
         assertEquals("GET", req.method)
         assertEquals("https://api.test/sdk/v1/subscribers/%24anon%3A3f1c%209", req.url)
         assertEquals("Bearer mpk_abc", req.headers["Authorization"])
-        assertEquals("kotlin/1.4.2", req.headers["X-Monaryo-SDK"])
+        assertEquals("kotlin/1.5.0", req.headers["X-Monaryo-SDK"])
         assertEquals("android", req.headers["X-Monaryo-Platform"])
         assertNull(req.headers["Idempotency-Key"])
     }
@@ -124,5 +124,34 @@ class MonaryoApiTest {
         assertEquals("https://api.test/sdk/v1/subscribers/%24anon%3A1/identify", http.requests[0].url)
         assertEquals("user_42", JSONObject(http.requests[0].body!!).getString("newAppUserId"))
         assertEquals("https://api.test/sdk/v1/offerings?appUserId=user%2042", http.requests[1].url)
+    }
+
+    private val openCheckout = """{"checkout":{"id":"chk_1","status":"open","url":"https://pay.test/chk_1"}}"""
+
+    @Test
+    fun `web odemesinde kupon kirpilarak gonderilir, bossa alan yoktur`() = runBlocking {
+        repeat(3) { http.enqueue(200, openCheckout) }
+        api.createCheckout("u", "pro_web", "default", "tr-TR", "TR", "k1", couponCode = "  yaz25 ")
+        api.createCheckout("u", "pro_web", "default", "tr-TR", "TR", "k2", couponCode = "   ")
+        api.createCheckout("u", "pro_web", null, null, null, "k3")
+        val first = JSONObject(http.requests[0].body!!)
+        assertEquals("https://api.test/sdk/v1/checkouts", http.requests[0].url)
+        assertEquals("yaz25", first.getString("couponCode"))
+        assertEquals("TR", first.getString("storefrontCountry"))
+        assertTrue(!JSONObject(http.requests[1].body!!).has("couponCode"))
+        assertTrue(!JSONObject(http.requests[2].body!!).has("couponCode"))
+    }
+
+    @Test
+    fun `uygulanamayan kupon sunucunun coupon kodunu tasir ve yeniden denenmez`() = runBlocking {
+        http.enqueue(422, """{"status":422,"code":"coupon_provider_unsupported","title":"Unprocessable","trace_id":"t"}""")
+        try {
+            api.createCheckout("u", "pro_web", null, null, null, "k1", couponCode = "YAZ25")
+            fail("hata bekleniyordu")
+        } catch (e: MonaryoException) {
+            assertEquals(MonaryoException.COUPON_PROVIDER_UNSUPPORTED, e.code)
+            assertEquals(422, e.status)
+        }
+        assertEquals(1, http.requests.size)
     }
 }

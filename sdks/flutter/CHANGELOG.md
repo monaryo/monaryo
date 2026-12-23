@@ -4,6 +4,28 @@ Bu paketteki önemli değişiklikler bu dosyada tutulur.
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uyar.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Uygulamadan web ödemesi (sözleşme 3.11.7): `isWebPurchaseAvailable(package)`, `purchaseOnWeb(package)`. Paket mağaza yerine ödeme sağlayıcısının sayfasında, uygulama içinde
+  satılır; konsoldaki ayar ve ülke listesine uyulur. Yeni hata kodları: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Paywall çıkış anketi (`exitSurvey`, sözleşme 7.1): satın almadan kapatınca (çıkış teklifinden sonra) "neden?" sorusu alt
+  sayfada sorulur; sıklık (`session`/`days`) ve `sampleRate` cihazda uygulanır. Seçilen yanıt `paywall_survey_response` olayıyla
+  (`surveyOption`) gönderilir, "Geç" olay üretmez. Yeni türler: `PaywallExitSurvey`, `PaywallExitSurveyModel`,
+  `PaywallEventType.paywallSurveyResponse`, `PaywallEvent.surveyOption`, `PaywallSdkStrings.surveySkip`.
+- Web ödemesinde kupon (sözleşme 3.11.2): `purchaseOnWeb(package, couponCode:)` ve `PurchaseOptions.couponCode`; kupon hatası
+  sunucunun `coupon_…` koduyla `MonaryoException` olur.
+- `Monaryo.beginRefundRequest(productId)` ve Customer Center iadesi iOS'ta StoreKit 2 iade ekranıyla açılır (iOS 15+); ekran
+  açılamazsa Apple'ın iade sayfasına düşülür.
+- `Monaryo.showInAppMessages()`: Android'de Google Play'in işlemsel uygulama içi iletilerini gösterir (eklentiye Android katmanı
+  eklendi, Play Billing 8.0.0); iOS'ta bekletilen App Store iletilerini gösterir.
+
+### Changed
+
+- Customer Center'ın iOS'taki "İade iste" eylemi artık yalnız Apple'ın web sayfasını açmaz; önce StoreKit iade ekranını dener.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

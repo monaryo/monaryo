@@ -313,6 +313,11 @@ export interface WebCheckoutOptions {
   /** Ödeme sayfasının dili. Varsayılan: tarayıcı dili. */
   locale?: string;
   buyer?: WebCheckoutBuyer;
+  /**
+   * Konsolda tanımlı kupon kodu (1.5.0, sözleşme 3.11.2). Boşluklar kırpılır, büyük harfe çevrilmez; boşsa gönderilmez.
+   * Uygulanamayan kupon oturum açmaz ve `coupon_…` kodlu `MonaryoError` fırlatılır.
+   */
+  couponCode?: string;
   /** İptal edilince bekleme biter ve `purchase_cancelled` fırlatılır. */
   signal?: AbortSignal;
 }

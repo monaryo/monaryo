@@ -46,6 +46,10 @@ import 'paywall_video.dart';
 ///   `paywall_close` olayı gönderilir.
 /// * Paywall'un çıkış teklifi varsa kullanıcı satın almadan kapatınca (kapatma
 ///   düğmesi; Android'de geri tuşu da) sıklık sınırı içinde bir kez gösterilir.
+/// * Belgede çıkış anketi (`exitSurvey`) varsa satın almadan kapatınca (çıkış
+///   teklifi varsa o da satın alınmadan kapatıldıktan sonra) sıklık sınırı ve
+///   örnekleme oranı içinde alt sayfada "neden?" sorusu sorulur. Seçilen yanıt
+///   `paywall_survey_response` olayıyla gönderilir; "Geç" olay üretmez.
 /// * Yerel ayar, yazı yönü (RTL) ve açık/koyu palet belgedeki kurallarla
 ///   cihaz ayarlarından seçilir.
 /// * Paywall çizilemezse (paywall yok, desteklenmeyen şema, mağazada paket
@@ -78,7 +82,8 @@ class MonaryoPaywall extends StatefulWidget {
 
   /// Kullanıcı kapatma düğmesine bastığında çağrılır. Verilmezse
   /// `Navigator.maybePop` çağrılır. Çıkış teklifi gösterilecekse paywall yerinde
-  /// onunla değişir ve bu geri çağrı çıkış teklifi kapatılınca çağrılır.
+  /// onunla değişir ve bu geri çağrı çıkış teklifi kapatılınca çağrılır. Çıkış
+  /// anketi sorulursa geri çağrı anket kapanınca bir kez çağrılır.
   final VoidCallback? onDismiss;
 
   /// Kullanım Koşulları ve Gizlilik Politikası bağlantılarına basıldığında
@@ -128,6 +133,13 @@ class _MonaryoPaywallState extends State<MonaryoPaywall> {
   /// Çıkış teklifi bir sunumda en çok bir kez denenir.
   bool _exitTried = false;
 
+  /// Çıkış anketi bir sunumda en çok bir kez denenir.
+  bool _surveyTried = false;
+
+  /// Bu sunumun örnekleme sonucu; bir kez belirlenir ki geri tuşunun
+  /// durdurulması ile kapatmadaki karar aynı olsun.
+  bool? _surveySampled;
+
   Monaryo? get _monaryo =>
       widget.monaryo ?? (Monaryo.isConfigured ? Monaryo.instance : null);
 
@@ -137,6 +149,8 @@ class _MonaryoPaywallState extends State<MonaryoPaywall> {
     if (oldWidget.offering.identifier != widget.offering.identifier) {
       _exitOffering = null;
       _exitTried = false;
+      _surveyTried = false;
+      _surveySampled = null;
     }
   }
 
@@ -174,6 +188,71 @@ class _MonaryoPaywallState extends State<MonaryoPaywall> {
     return true;
   }
 
+  /// Ana paywall'un çıkış anketi; yoksa `null`.
+  PaywallExitSurvey? get _exitSurvey =>
+      widget.offering.paywall?.document?.exitSurvey;
+
+  /// Çıkış anketi sorulabilir mi: sıklık sınırı izin veriyor ve bu sunum
+  /// örnekleme oranına girdi.
+  bool _canShowExitSurvey() {
+    final PaywallExitSurvey? survey = _exitSurvey;
+    if (_surveyTried ||
+        survey == null ||
+        !_runtime.isExitSurveyDue(survey, widget.offering.paywall!.id)) {
+      return false;
+    }
+    return _surveySampled ??= _runtime.sampleExitSurvey(survey);
+  }
+
+  /// Sırası geldiyse çıkış anketini alt sayfada sorar; sayfa kapanınca
+  /// tamamlanır. [shownOffering] ana ekranın olaylarda kullandığı teklif
+  /// (geri sayımla değişmiş olabilir); çıkış teklifi ekranından `null` gelir.
+  Future<void> _showExitSurvey(Offering? shownOffering) async {
+    if (!_canShowExitSurvey()) return;
+    _surveyTried = true;
+    final OfferingPaywall paywall = widget.offering.paywall!;
+    final PaywallDocument document = paywall.document!;
+    if (Navigator.maybeOf(context) == null) return;
+    final Locale locale =
+        widget.locale ?? View.of(context).platformDispatcher.locale;
+    final PaywallExitSurveyModel? model = PaywallExitSurveyModel.build(
+      document: document,
+      locale: locale,
+      brightness: MediaQuery.platformBrightnessOf(context),
+    );
+    if (model == null) return;
+    _runtime.markExitSurveyShown(paywall.id);
+    final String? option = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: model.palette.background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(model.cornerRadius),
+        ),
+      ),
+      builder: (BuildContext context) => _ExitSurveySheet(model: model),
+    );
+    if (option == null) return;
+    final Monaryo? monaryo = _monaryo;
+    if (monaryo == null) return;
+    try {
+      await monaryo.trackPaywallEvent(
+        PaywallEventType.paywallSurveyResponse,
+        offering: shownOffering ?? widget.offering,
+        locale: locale.toLanguageTag(),
+        surveyOption: option,
+      );
+    } on Object catch (e, st) {
+      MonaryoLog.warn(
+        'Paywall olayı kaydedilemedi '
+        '(${PaywallEventType.paywallSurveyResponse.wireName})',
+        e,
+        st,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final Offering? exit = _exitOffering;
@@ -184,6 +263,95 @@ class _MonaryoPaywallState extends State<MonaryoPaywall> {
       isExitOffer: exit != null,
       canShowExitOffer: _canShowExitOffer,
       showExitOffer: _showExitOffer,
+      hasExitSurvey: _exitSurvey != null,
+      canShowExitSurvey: _canShowExitSurvey,
+      showExitSurvey: _showExitSurvey,
+    );
+  }
+}
+
+/// Çıkış anketinin alt sayfası: soru, seçenek düğmeleri ve "Geç". Seçilen
+/// seçeneğin kimliğiyle, atlanınca `null` ile kapanır.
+class _ExitSurveySheet extends StatefulWidget {
+  const _ExitSurveySheet({required this.model});
+
+  final PaywallExitSurveyModel model;
+
+  @override
+  State<_ExitSurveySheet> createState() => _ExitSurveySheetState();
+}
+
+class _ExitSurveySheetState extends State<_ExitSurveySheet> {
+  final GlobalKey _questionKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // Ekran okuyucu odağı sayfa açılınca soruya taşınır.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _questionKey.currentContext?.findRenderObject()?.sendSemanticsEvent(
+        const FocusSemanticEvent(),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PaywallExitSurveyModel model = widget.model;
+    final PaywallPalette palette = model.palette;
+    final BorderRadius radius = BorderRadius.circular(model.cornerRadius);
+    return Directionality(
+      textDirection: model.textDirection,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(
+                  model.question,
+                  key: _questionKey,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: palette.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final (String id, String label) in model.options)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton(
+                    key: ValueKey<String>('monaryo.paywall.survey.$id'),
+                    onPressed: () => Navigator.of(context).pop(id),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.text,
+                      backgroundColor: palette.surface,
+                      side: BorderSide(color: palette.border),
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(borderRadius: radius),
+                    ),
+                    child: Text(label, textAlign: TextAlign.center),
+                  ),
+                ),
+              TextButton(
+                key: const ValueKey<String>('monaryo.paywall.survey.skip'),
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.secondaryText,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(model.skipLabel),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -197,6 +365,9 @@ class _PaywallScreen extends StatefulWidget {
     required this.isExitOffer,
     required this.canShowExitOffer,
     required this.showExitOffer,
+    required this.hasExitSurvey,
+    required this.canShowExitSurvey,
+    required this.showExitSurvey,
   });
 
   /// Uygulamanın verdiği ayarlar ve geri çağrılar.
@@ -205,6 +376,11 @@ class _PaywallScreen extends StatefulWidget {
   final bool isExitOffer;
   final bool Function() canShowExitOffer;
   final bool Function() showExitOffer;
+
+  /// Ana paywall'un belgesinde çıkış anketi var mı.
+  final bool hasExitSurvey;
+  final bool Function() canShowExitSurvey;
+  final Future<void> Function(Offering? shownOffering) showExitSurvey;
 
   @override
   State<_PaywallScreen> createState() => _PaywallScreenState();
@@ -226,8 +402,11 @@ class _PaywallScreenState extends State<_PaywallScreen> {
   String? _reportedErrorCode;
   PaywallRenderModel? _lastModel;
 
-  /// Geri dönme, çıkış teklifi gösterilsin diye durduruluyor.
+  /// Geri dönme, çıkış teklifi ya da anket gösterilsin diye durduruluyor.
   bool _blocksPop = false;
+
+  /// Çıkış anketi açık; kapatma yeniden başlatılmaz.
+  bool _closing = false;
   final GlobalKey _titleKey = GlobalKey();
 
   PaywallCountdownComponent? _countdown;
@@ -383,9 +562,9 @@ class _PaywallScreenState extends State<_PaywallScreen> {
       onClose: _close,
       onOpenUrl: (Uri url) => _view.onOpenUrl?.call(url),
     );
-    if (widget.isExitOffer || widget.offering.paywall?.exitOffer == null) {
-      return body;
-    }
+    final bool hasExitOffer =
+        !widget.isExitOffer && widget.offering.paywall?.exitOffer != null;
+    if (!hasExitOffer && !widget.hasExitSurvey) return body;
     // Android'de geri tuşu da kapatmadır. iOS ve macOS'ta kaydırarak geri dönme
     // hareketi durdurulmaz: `PopScope` onu bütünüyle kapatırdı.
     final bool interceptsBack = switch (Theme.of(context).platform) {
@@ -393,7 +572,10 @@ class _PaywallScreenState extends State<_PaywallScreen> {
       _ => true,
     };
     _blocksPop =
-        interceptsBack && !_busy && !_acquired && widget.canShowExitOffer();
+        interceptsBack &&
+        !_busy &&
+        !_acquired &&
+        (widget.canShowExitOffer() || widget.canShowExitSurvey());
     return PopScope<Object?>(
       canPop: !_blocksPop,
       onPopInvokedWithResult: (bool didPop, Object? _) {
@@ -406,8 +588,21 @@ class _PaywallScreenState extends State<_PaywallScreen> {
 
   void _close() {
     _sendCloseIfNeeded();
-    if (!_acquired && !_busy && widget.showExitOffer()) return;
-    _dismiss();
+    if (_acquired || _busy) return _dismiss();
+    if (widget.showExitOffer()) return;
+    unawaited(_closeAfterSurvey());
+  }
+
+  /// Sırası geldiyse çıkış anketini sorar, sonra paywall'u bir kez kapatır.
+  Future<void> _closeAfterSurvey() async {
+    if (_closing) return;
+    _closing = true;
+    try {
+      await widget.showExitSurvey(widget.isExitOffer ? null : _shownOffering);
+    } finally {
+      _closing = false;
+    }
+    if (mounted) _dismiss();
   }
 
   void _reportRenderError(MonaryoException e) {
@@ -528,6 +723,7 @@ class _PaywallScreenState extends State<_PaywallScreen> {
       locale: options.locale ?? _view.locale?.toLanguageTag(),
       buyer: options.buyer,
       cancellation: own,
+      couponCode: options.couponCode,
     );
   }
 

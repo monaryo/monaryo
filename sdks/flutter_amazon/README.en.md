@@ -12,7 +12,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On o
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.2
+     monaryo_flutter_amazon: ^1.5.0
    ```
 2. Add this to `android/gradle.properties`. Without it nothing from Amazon enters the package:
 

@@ -5,6 +5,20 @@ Biçim [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) kuralları
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) ile numaralandırılır. Yerel katmandaki değişiklikler
 için ayrıca `sdks/swift/CHANGELOG.md` ve `sdks/android/CHANGELOG.md` dosyalarına bakın.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Uygulamadan web ödemesi (sözleşme 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(pkg)`. Paket mağaza yerine ödeme sağlayıcısının sayfasında, uygulama içinde
+  satılır; konsoldaki ayar ve ülke listesine uyulur. Yeni hata kodları: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Kupon (1.5.0, sözleşme 3.11.2): `purchaseOnWeb(pkg, couponCode?)` kodu yerel SDK'ya iletir (boşluklar kırpılır, boşsa gönderilmez). Uygulanamayan
+  kupon ödeme sayfasını açmaz; `MonaryoErrorCode` kupon kodlarını içerir (`coupon_invalid`, `coupon_expired`, `coupon_limit_reached`,
+  `coupon_customer_limit`, `coupon_not_applicable`, `coupon_currency_mismatch`, `coupon_amount_too_high`, `coupon_provider_unsupported`,
+  `coupon_duration_unsupported`, `coupon_trial_unsupported`, `coupon_provider_permission`).
+- Çıkış anketi (1.5.0, sözleşme 7.1): `presentPaywall` yerel paywall'u açtığı için belgede `exitSurvey` varsa anket iOS ve Android'de kendiliğinden
+  sorulur ve `paywall_survey_response` olayı yerel SDK'dan gönderilir; ek kod gerekmez. Sonuç anket kapanınca bir kez döner.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

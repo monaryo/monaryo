@@ -89,6 +89,12 @@ object MonaryoUnityBridge {
             "getOfferings" -> run(requestId) { BridgeJson.offerings(loadOfferings(it, args.optStringOrNull("placement"))).toString() }
             "purchasePackage" -> purchase(activity, requestId, args, withOffer = false)
             "purchasePackageWithOffer" -> purchase(activity, requestId, args, withOffer = true)
+            "purchaseOnWeb" -> withPackage(requestId, args) { instance, pkg ->
+                val currentActivity = activity
+                    ?: throw MonaryoException(MonaryoException.STORE_PROBLEM, "Web ödemesi için etkin bir Activity yok.")
+                BridgeJson.customerInfo(instance.purchaseOnWeb(currentActivity, pkg, args.optStringOrNull("couponCode"))).toString()
+            }
+            "isWebPurchaseAvailable" -> withPackage(requestId, args) { instance, pkg -> instance.isWebPurchaseAvailable(pkg) }
             "changeSubscription" -> changeSubscription(activity, requestId, args)
             "recordPurchase" -> recordPurchase(requestId, args)
             "recordAmazonPurchase" -> recordAmazonPurchase(requestId, args)
@@ -277,6 +283,17 @@ object MonaryoUnityBridge {
             val result = if (offer == null) instance.purchase(currentActivity, pkg) else instance.purchase(currentActivity, pkg, offer)
             BridgeJson.purchaseResult(result, pkg).toString()
         }
+    }
+
+    /** Paket kimliklerini doğrular, paketi yerel teklif listesinden bulur ve işlemi yürütür. */
+    private fun withPackage(requestId: Int, args: JSONObject, operation: suspend (Monaryo, Package) -> Any?) {
+        val offeringIdentifier = args.optStringOrNull("offeringIdentifier")
+        val packageIdentifier = args.optStringOrNull("packageIdentifier")
+        if (offeringIdentifier == null || packageIdentifier == null) {
+            fail(requestId, MonaryoException(MonaryoException.PRODUCT_NOT_AVAILABLE, "offeringIdentifier ve packageIdentifier zorunludur."))
+            return
+        }
+        run(requestId) { instance -> operation(instance, findPackage(instance, offeringIdentifier, packageIdentifier)) }
     }
 
     /** Teklifleri okur ve paketlerin sonradan bulunabilmesi için saklar. */

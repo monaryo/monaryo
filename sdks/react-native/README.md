@@ -140,6 +140,28 @@ Hook'lar `configure` tamamlanana kadar hata üretmeden `isLoading: true` durumun
 `CustomerInfo` değiştiğinde kendiliğinden güncellenir. `refresh()` önbelleği atlar. Teklifler için
 `useOffers(productId?)` hook'u da vardır.
 
+## Uygulamadan web ödemesi (1.5.0)
+
+Paketi mağaza yerine kendi ödeme sağlayıcınızda (Stripe, Paddle, iyzico) satarak mağaza komisyonunu ödemezsiniz. Konsolda
+**Web ödemeleri → Ayarlar → Uygulamadan web ödemesi**'ni açın ve sunulacak ülkeleri seçin (boş liste: her ülke).
+
+```ts
+if (await Monaryo.isWebPurchaseAvailable(pkg)) {
+  // "Web ile satın al" düğmesini gösterin
+  const info = await Monaryo.purchaseOnWeb(pkg);
+  // Kuponla (1.5.0): await Monaryo.purchaseOnWeb(pkg, 'YAZ25');
+}
+```
+
+- `couponCode` (1.5.0) isteğe bağlıdır: konsolda tanımlı kupon kodu; boşluklar kırpılır, boşsa gönderilmez. Uygulanamayan kupon ödeme sayfasını
+  açmaz ve `coupon_…` kodlu hata döner (ör. `coupon_invalid`, `coupon_expired`, `coupon_not_applicable`).
+
+- Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner.
+- Ödemeden kapatılırsa `purchase_cancelled`; ayar kapalıysa `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse
+  `web_checkout_country_not_allowed`; sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+- Mağaza kuralları ülkeye göre değişir (ör. ABD'de App Store dış bağlantıya izin verir). Hangi ülkelerde sunacağınız sizin
+  sorumluluğunuzdadır.
+
 ## Web satın alma bağlantısı (kullanma kodu)
 
 Satın alma bağlantısından kimliksiz ödeyen alıcı, ödeme sonuç sayfasında tek kullanımlık bir kod ve uygulamanızı açan bir düğme görür.
@@ -226,7 +248,9 @@ Aynı anda tek ekran açılabilir; ikinci çağrı `presentation_unavailable` il
 1.4.0 ile konsolda (Satın Alma Kurulumu → Müşteri merkezi) açılan iptal ve iade akışı da bu ekranda çalışır: neden anketi, uygun teklif, mağazanın ekranı. Ek kod gerekmez.
 
 Geri sayım, video, karusel, plan sekmeleri, koşullu görünürlük ve çıkış teklifi (1.4.0) konsolda ayarlanır; uygulamada kod gerekmez.
-Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini
+Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Çıkış anketi (1.5.0) de konsolda ayarlanır: belgede `exitSurvey` varsa
+yerel paywall satın almadan kapatılınca "neden?" sorusunu alt sayfa olarak sorar ve `paywall_survey_response` olayını gönderir; sonuç anket
+kapanınca bir kez döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini
 paywall'u göstermeden önce verin; verilmeyende belgenin varsayılan metni yazılır. Değerler düz metindir (en çok 200 karakter),
 yalnız bellekte tutulur, sunucuya gönderilmez ve `logOut` ile silinir:
 

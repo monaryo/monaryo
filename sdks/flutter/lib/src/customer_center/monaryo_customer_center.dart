@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../errors.dart';
 import '../logging.dart';
 import '../models/customer_info.dart';
+import '../models/store_messages.dart';
 import '../monaryo.dart';
 import '../paywall/paywall_render_model.dart';
 import '../sdk_language.dart';
@@ -39,8 +40,10 @@ import 'customer_center_strings.dart';
 ///   görünür (sözleşme 3.14): neden anketi, nedene göre teklif ve mağazanın
 ///   sayfası. Her adımda doğrudan mağazaya geçilebilir; ayar 3 saniyede
 ///   okunamazsa mağaza sayfası beklemeden açılır.
-/// * İade mağazanın web sayfasında istenir: `in_app_purchase_storekit`
-///   eklentisi StoreKit `beginRefundRequest` API'sini sunmaz.
+/// * iOS'ta Apple satın alımının iadesi StoreKit'in uygulama içi iade ekranıyla
+///   (`beginRefundRequest`, iOS 15+) istenir; ekran açılamazsa (macOS, eski
+///   iOS, hata) Apple'ın iade sayfası [onOpenUrl] ile açılır. Google Play iade
+///   isteğini uygulamaya açmadığından Android'de Google'ın sayfası açılır.
 /// * Açık/koyu tema cihaz ayarını izler; metinler dinamik yazı boyutuna
 ///   uyar ve ekran okuyucu etiketleri taşır.
 class MonaryoCustomerCenter extends StatefulWidget {
@@ -321,8 +324,14 @@ class _MonaryoCustomerCenterState extends State<MonaryoCustomerCenter> {
         final Uri? url =
             action?.url ??
             model.action(CustomerCenterActionType.manageSubscription)?.url;
+        final CustomerCenterTarget? refund = model.refundTarget;
         if (web) {
           unawaited(_manageWeb(strings));
+        } else if (kind == CustomerCenterFlowKind.refund &&
+            refund != null &&
+            refund.store == Store.apple.name &&
+            Theme.of(context).platform == TargetPlatform.iOS) {
+          unawaited(_requestAppleRefund(refund.productId, url));
         } else if (url != null) {
           widget.onOpenUrl?.call(url);
         }
@@ -352,6 +361,23 @@ class _MonaryoCustomerCenterState extends State<MonaryoCustomerCenter> {
         return;
     }
     unawaited(_prepareCenter());
+  }
+
+  /// App Store iade ekranını açar; açılamazsa [fallback] (Apple'ın iade sayfası)
+  /// açılır.
+  Future<void> _requestAppleRefund(String productId, Uri? fallback) async {
+    final RefundRequestStatus status = await Monaryo.beginRefundRequest(
+      productId,
+    );
+    if (!mounted) return;
+    switch (status) {
+      case RefundRequestStatus.success:
+      case RefundRequestStatus.userCancelled:
+        return;
+      case RefundRequestStatus.unavailable:
+      case RefundRequestStatus.error:
+        if (fallback != null) widget.onOpenUrl?.call(fallback);
+    }
   }
 
   /// Konsoldaki destek adresi; yoksa uygulamanın verdiği.

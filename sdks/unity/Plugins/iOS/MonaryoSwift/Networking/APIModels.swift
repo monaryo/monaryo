@@ -182,6 +182,43 @@ struct OfferingsResponse: Codable, Sendable {
     let experiment: ExperimentDTO?
     /// Sunucuya ulaşılamazken kullanılacak ürün → hak eşlemesi (sözleşme 3.4.4); eski sunucularda gelmez.
     var productEntitlements: ProductEntitlementMap?
+    /// Uygulamadan web ödemesi ayarı (sözleşme 3.11.7); eski sunucularda gelmez.
+    var webCheckout: WebCheckoutDTO?
+
+    struct WebCheckoutDTO: Codable, Sendable {
+        let inApp: WebCheckoutInApp?
+    }
+}
+
+/// `POST /sdk/v1/checkouts` gövdesi (sözleşme 3.11.2, 3.11.7). Dönüş adresi gönderilmez: ödeme sonunda Monaryo'nun
+/// "uygulamaya dönebilirsiniz" sayfası açılır.
+struct CheckoutRequest: Encodable, Sendable {
+    let appUserId: String
+    let productId: String
+    let presentedOfferingId: String?
+    let locale: String?
+    let storefrontCountry: String?
+    /// Kupon kodu (sözleşme 3.11.2, SDK 1.5.0); `nil` ise alan gönderilmez.
+    var couponCode: String? = nil
+
+    /// Boşlukları kırpar, büyük/küçük harfe dokunmaz; boş kod gönderilmez.
+    static func normalizedCoupon(_ code: String?) -> String? {
+        guard let trimmed = code?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
+    }
+}
+
+/// Ödeme oturumu (sözleşme 3.11.2, 3.11.3).
+struct CheckoutDTO: Decodable, Sendable {
+    let id: String
+    let status: String
+    let url: String?
+}
+
+/// `POST /sdk/v1/checkouts` ve `GET /sdk/v1/checkouts/{id}` yanıtı; `subscriber` yalnız `completed` iken gelir.
+struct CheckoutResponse: Decodable, Sendable {
+    let checkout: CheckoutDTO
+    var subscriber: CustomerInfo?
 }
 
 /// `POST /sdk/v1/subscribers/{appUserId}/apple-ads-attribution` gövdesi (sözleşme 3.15).
@@ -217,6 +254,8 @@ struct PaywallEventPayload: Codable, Sendable, Equatable {
     var placement: String?
     /// Yalnız `true` iken gönderilir: alanı tanımayan eski sunucu öteki olayları reddetmez.
     var exitOffer: Bool?
+    /// Yalnız `paywall_survey_response` olayında gönderilir: seçilen çıkış anketi seçeneği (SDK 1.5.0).
+    var surveyOption: String?
     var flowId: String?
     var flowVersion: Int?
     var sessionId: String?

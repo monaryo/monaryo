@@ -12,7 +12,7 @@ Backend (`services/api`, alan `purchases`) ve tüm SDK'lar bu belgeye birebir uy
   - **Gizli anahtar** `msk_` ile başlar. Yalnız sunucuda kullanılır; mobil/web SDK'ları `msk_` ile başlatılmayı reddeder.
   - Anahtar uygulamayı (application) ve ortamı (`sandbox` / `production`) belirler; istemci ayrıca ortam göndermez.
 - SDK'lar her istekte şu başlıkları gönderir:
-  - `X-Monaryo-SDK: <dil>/<sürüm>`. Örnek: `swift/1.4.2`, `kotlin/1.4.2`, `flutter/1.4.2`, `js/1.4.2`, `unity/1.4.2`.
+  - `X-Monaryo-SDK: <dil>/<sürüm>`. Örnek: `swift/1.5.0`, `kotlin/1.5.0`, `flutter/1.5.0`, `js/1.5.0`, `unity/1.5.0`.
     React Native, Capacitor ve Kotlin Multiplatform yerel katmanda Swift/Kotlin SDK'sının başlığını gönderir.
   - `X-Monaryo-Platform: ios | android | web | macos | windows | linux | server`. Masaüstü istemci kendi işletim sistemini
     bildirir. Sunucu bilinmeyen değeri hata vermeden boş sayar.
@@ -434,7 +434,10 @@ Paywall olaylarını bildirir. Gövde en çok 64 KB, istek başına 1–50 olay.
 ```
 
 - `type`: `paywall_impression` (paywall ekranda göründü), `paywall_close` (kullanıcı satın almadan kapattı),
-  `purchase_started` (CTA ile mağaza satın alma akışı başladı; `packageId` zorunlu).
+  `purchase_started` (CTA ile mağaza satın alma akışı başladı; `packageId` zorunlu), `paywall_survey_response` (1.5.0: çıkış anketinde
+  seçenek seçildi; `surveyOption` zorunlu, öteki türlerde gönderilmez).
+- `surveyOption` (1.5.0): belgenin `exitSurvey.options[].id` değeri (`^[a-z][a-z0-9_]{0,31}$`). Olayın paywall alanları anketin sorulduğu ana
+  paywall'unkidir (çıkış teklifi ekranından sonra sorulsa bile `exitOffer` gönderilmez).
 - `id`: istemcinin ürettiği UUID v4. **Idempotent**: aynı uygulamada aynı `id` ikinci kez gelirse yeniden yazılmaz ve
   `duplicates` sayısına eklenir.
 - `occurredAt` gelecekte (5 dakikadan fazla) ya da 30 günden eski olamaz. `offeringId` zorunlu;
@@ -816,8 +819,9 @@ Yanıt `201`:
 - `couponCode` isteğe bağlıdır: konsolda tanımlı kupon kodu. İndirimi sağlayıcı uygular; `transactions[].priceMicros` ödenen indirimli
   tutardır. Uygulanamayan kupon oturum açmaz, `422` ve bir `coupon_…` kodu döner. iyzico abonelikte indirim desteklemez
   (`coupon_provider_unsupported`); Stripe çok dönemli indirimi yalnız aylık ve yıllık planda uygular (`coupon_duration_unsupported`) ve
-  denemeli planda yalnız sürekli indirim kabul edilir (`coupon_trial_unsupported`). SDK yöntemleri bu alanı henüz sunmaz; kuponu kendi
-  isteğinizle ya da satın alma bağlantısıyla kullanırsınız.
+  denemeli planda yalnız sürekli indirim kabul edilir (`coupon_trial_unsupported`). SDK'larda (1.5.0) web ödemesi açan yöntemler kuponu
+  isteğe bağlı parametre olarak alır: `purchaseOnWeb(package, couponCode:)` ve web'de `purchase(package, { couponCode })`. Boşluklar
+  kırpılır, büyük harfe çevrilmez; kupon hatası `MonaryoError` olarak `coupon_…` koduyla döner ve oturum açılmaz.
 
 #### 3.11.3 `GET /sdk/v1/checkouts/{id}?appUserId=user_42`
 
@@ -848,9 +852,28 @@ Web aboneliği yoksa `404 no_web_subscription`. Bağlantı hemen kullanılır ve
   sekmede sağlayıcı sayfasına gider; dönüşte `resumeCheckout()` sonucu verir (`configure` sırasında kendiliğinden çağrılır).
   `checkout: "popup"` seçeneği yeni pencere açar ve sonucu aynı sayfada bekler.
 - Masaüstü (Flutter, Unity): sistem tarayıcısı açılır, SDK 3.11.3 ile bekler, iptal edilebilir.
-- React Native, Kotlin Multiplatform, Swift ve Kotlin SDK'ları web ödemesi başlatmaz; web'den alınan hak `getCustomerInfo()` ile
-  bu SDK'larda da görünür.
+- iOS ve Android'de `purchase(package)` her zaman mağazanın satın almasını kullanır. Web ödemesi yalnız açıkça
+  `purchaseOnWeb(package)` çağrılınca açılır (3.11.7); web'den alınan hak `getCustomerInfo()` ile bütün SDK'larda görünür.
 - Ürünün `web` alanı yoksa `store_not_available`; kullanıcı vazgeçerse `purchase_cancelled`.
+
+#### 3.11.7 Uygulamadan web ödemesi (`purchaseOnWeb`)
+
+iOS ve Android uygulaması, mağaza komisyonu yerine ödeme sağlayıcısının sayfasında satış yapabilir. Mağaza kuralları ülkeye göre
+değişir (ör. ABD App Store'da dış satın alma bağlantısı, AB'de alternatif ödeme şartları); hangi ülkelerde açılacağına geliştirici
+karar verir. Ayar varsayılan olarak kapalıdır.
+
+- Konsol: `PUT /v1/purchases/apps/{appId}/web-payments` gövdesindeki `inApp` (`{ "enabled": true, "countries": ["US"] }`).
+  `countries` mağaza ülkesidir (ISO 3166-1 alfa-2); boşsa her ülkede açıktır. `inApp` verilmezse değişmez. MCP: `set_web_payment_settings`.
+- `/offerings` yanıtı ayarı taşır: `"webCheckout": { "inApp": { "enabled": true, "countries": ["US"] } }`.
+- SDK `isWebPurchaseAvailable(package)`: paketin `web` ürünü var, `inApp.enabled` açık ve mağaza ülkesi (App Store `Storefront.countryCode`
+  alfa-3'ten alfa-2'ye çevrilir; Google Play `BillingConfig.countryCode`) listede ya da liste boşsa `true`.
+- `purchaseOnWeb(package)`: `POST /sdk/v1/checkouts` (3.11.2) `X-Monaryo-Platform: ios|android` başlığı ve `storefrontCountry` alanıyla
+  çağrılır (`storefrontCountry` alfa-2 ya da alfa-3 olabilir; sunucu alfa-2'ye çevirir); `successUrl` ve `cancelUrl` gönderilmez, ödeme sonunda Monaryo'nun "uygulamaya dönebilirsiniz" sayfası açılır. Sayfa
+  uygulama içi tarayıcıda (iOS `SFSafariViewController`, Android Custom Tab) açılır; SDK 3.11.3 ile 2 saniyede bir, en çok 10 dakika
+  durumu sorar. `completed` olunca tarayıcı kapatılır ve güncel `CustomerInfo` döner. Kullanıcı tarayıcıyı kapatırsa SDK bir kez
+  daha sorar; ödeme yoksa `purchase_cancelled`.
+- Sunucu kuralı: iOS ya da Android başlığıyla gelen oturum, ayar kapalıysa `403 web_checkout_not_allowed`, ülke listede değilse
+  `403 web_checkout_country_not_allowed` alır. İkisi de konsolun Ödeme hataları ekranına yazılır.
 
 ### 3.12 Amazon Appstore (`store = amazon`)
 
@@ -1067,7 +1090,8 @@ toplamaz.
 - İndirme reklamdan geldiyse ve abonede `campaign`/`mediaSource` (ya da `$` ile başlayanları) yoksa `$mediaSource` = `apple_ads` ve
   `$campaign` = kampanya kimliği de yazılır. Grafiklerdeki kaynak ve kampanya kırılımı (4.6) bunları okur.
 - Hepsi kitle koşullarında kullanılabilir. Kişisel veri sayılmadıkları için açık metin saklanır; abone silinince silinirler (4.4).
-- Yalnız **kimlikler** gelir. Kampanya, reklam grubu ve anahtar kelime adları Apple Ads hesabının bağlanmasını ister; bu sürümde yoktur.
+- Yalnız **kimlikler** gelir. Apple Ads hesabı konsolda bağlanınca (Reklam Getirisi) kampanya adları ve harcama da okunur; reklam grubu ve
+  anahtar kelime adları okunmaz.
 - Geliştirici modundaki cihazda Apple örnek bir kayıt döndürür; gerçek kampanya sayılmaz.
 
 SDK yöntemi: `collectAppleAdsAttribution()` (Unity `CollectAppleAdsAttributionAsync`). iOS 14.3+, macOS 11.1+. ATT izni gerekmez.
@@ -1527,6 +1551,13 @@ Ortak davranış:
 - **Çıkış teklifi:** kullanıcı kapatma düğmesiyle (Android'de geri tuşuyla, web'de Escape ile de) satın almadan çıkınca paywall yerinde
   ikinci ekranla değişir; kapatma geri çağrısı o ekran kapanınca gelir. Gösterim anı cihazda saklanır. Ana ekranın `paywall_close` olayı
   gönderilir, ikinci ekranın olayları `exitOffer: true` taşır.
+- **Çıkış anketi (1.5.0):** kullanıcı satın almadan kapatınca belgede `exitSurvey` varsa "neden?" sorusu alt sayfa (iOS sheet, Android
+  `ModalBottomSheet`, Flutter `showModalBottomSheet`, web iletişim kutusu) olarak açılır. Sıra: çıkış teklifi varsa ve sırası geldiyse önce o;
+  anket ancak o da satın alınmadan kapanınca sorulur. Gösterilip gösterilmeyeceği cihazda belirlenir: `frequency` (`session` uygulama açıldığından
+  beri bir kez, `days` cihazda o kadar günde bir kez; anahtar paywall kimliğidir, gösterim anı saklanır) ve `sampleRate` (yüzde, verilmezse 100;
+  her uygun kapatmada rastgele). Seçenek seçilince `paywall_survey_response` olayı gönderilir ve sayfa kapanır; "Geç"/kapatma olay üretmez.
+  Kapatma geri çağrısı anket kapanınca bir kez gelir. Metinler belgenin `strings` bölümündendir (soru `questionKey`, seçenek `labelKey`);
+  "Geç" düğmesinin metni SDK'nın 30 dilindedir. Erişilebilirlik: seçenekler düğmedir, sayfa açılınca odak soruya gelir; RTL'de aynalanır.
 - **Özel değişkenler:** değer düz metindir; HTML yorumlanmaz, içindeki `{{…}}` yeniden açılmaz, denetim ve yazı yönü karakterleri atılır.
 
 Teklif ve doğrulama yüzeyi (3.7–3.9):
@@ -1561,8 +1592,8 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 - İptal ve iade akışı (1.4.0, 3.14): "Aboneliği iptal et" ve "İade iste" konsolda ilgili akış açıksa görünür; "Aboneliği
   yönet" değişmez. Ekran açılınca ayar arka planda okunur; 3 saniyede okunamazsa ya da hata olursa ekran eskisi gibi kalır ve akış
   başlatılmışsa mağazanın ekranı beklemeden açılır. Sarmalayıcılar (`presentCustomerCenter`) akışı yerel ekrandan alır; ek kod gerekmez.
-  - iOS: iptal `showManageSubscriptions`, iade `beginRefundRequest` ile açılır. Flutter'da eklenti bu API'yi sunmadığından iade
-    `https://reportaproblem.apple.com/` adresindedir.
+  - iOS: iptal `showManageSubscriptions`, iade `beginRefundRequest` ile açılır. Flutter'da 1.5.0'dan beri iade aynı yerel StoreKit ekranıyla
+    açılır (Monaryo Flutter eklentisinin iOS kodu); ekran açılamazsa `https://reportaproblem.apple.com/` adresine düşer.
   - Android: iptal Google Play abonelik sayfasında, iade Google'ın "Google Play'de iade isteme" sayfasındadır (Play iade isteğini
     uygulamaya açmaz).
   - Mağaza satın alması isteyen teklifler yalnız aboneliğin kendi mağazasının cihazında ve SDK'nın satın alma yapabildiği kipte
@@ -1570,7 +1601,8 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
     `switch_plan` Google'da yalnız temel plan yazılıysa (`ürün:temelPlan`) uygulanır. Web'de yalnız `pause`, `support`, `message` ve
     `promotional_access` gösterilir.
 - Mağaza iletileri (1.4.0): Play'in uygulama içi iletileri (ör. alınamayan ödeme) Android, React Native, Capacitor, Unity ve Kotlin
-  Multiplatform'da `showInAppMessages()` ile gösterilir; `in_app_purchase_android` bu API'yi sunmadığından Flutter'da yoktur. iOS'ta
+  Multiplatform'da `showInAppMessages()` ile gösterilir. Flutter'da 1.5.0'dan beri `Monaryo.showInAppMessages()` aynı Play Billing çağrısını
+  eklentinin Android koduyla yapar (iOS'ta bekleyen StoreKit iletilerini gösterir). iOS'ta
   StoreKit ödeme sorunu, fiyat artışı onayı ve win-back iletilerini uygulama öne gelince kendisi gösterir. Swift'te
   `Monaryo.deferStoreMessages()` iletileri bekletir, `Monaryo.showStoreMessages(_:)` uygun anda gösterir (iOS 16+). 1.4.2'den beri
   bekletme bütün iOS SDK'larındadır: Flutter `Monaryo.deferStoreMessages()` / `Monaryo.showStoreMessages()`; React Native, Capacitor,
@@ -1586,14 +1618,14 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 
 | SDK | Sürüm | Paket | Platform alt sınırı | Sözleşme özellikleri |
 |---|---|---|---|---|
-| Swift | 1.4.2 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin (Android) | 1.4.2 | `com.monaryo:monaryo-android`; isteğe bağlı `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Flutter | 1.4.2 | `monaryo_flutter`; isteğe bağlı `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: web ve masaüstü), 7.1–7.2 (iade Apple'ın web sayfasında; Apple promosyon iOS 17.4+), 7.4, 7.5–7.6 |
-| TypeScript (web + Node) | 1.4.2 | `@monaryo/sdk` | Node ≥18 (imza doğrulama ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| React Native | 1.4.2 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); Swift 1.4.2 + Kotlin 1.4.2 aynası | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Capacitor | 1.4.2 | `@monaryo/capacitor` | Capacitor 9+; Swift 1.4.2 + Kotlin 1.4.2 aynası + `@monaryo/sdk` 1.4.2 (web) | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: yalnız web), 7.1–7.2, 7.4, 7.5–7.6 |
-| Kotlin Multiplatform | 1.4.2 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; Swift 1.4.2 + Kotlin 1.4.2 yerel SDK'ları üzerinde | 3.1–3.10, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
-| Unity | 1.4.2 | `com.monaryo.unity` | Unity 6000.3; Swift 1.4.2 + Kotlin 1.4.2 aynası; Editor/masaüstü/WebGL C# | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: WebGL, masaüstü, Editor), 7.1–7.2 (Editor'de hazır ekran yok), 7.4, 7.5–7.6 |
+| Swift | 1.5.0 | SPM `MonaryoSwift` | iOS 15, macOS 12, Swift 6 | 3.1–3.10, 3.11.7, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin (Android) | 1.5.0 | `com.monaryo:monaryo-android`; isteğe bağlı `com.monaryo:monaryo-android-amazon` | API 24, Play Billing 8.3.0, Amazon Appstore SDK 3.0.9 | 3.1–3.10, 3.11.7, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Flutter | 1.5.0 | `monaryo_flutter`; isteğe bağlı `monaryo_flutter_amazon` | Flutter 3.38, Dart 3.10 | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: web ve masaüstü), 7.1–7.2 (iade Apple'ın web sayfasında; Apple promosyon iOS 17.4+), 7.4, 7.5–7.6 |
+| TypeScript (web + Node) | 1.5.0 | `@monaryo/sdk` | Node ≥18 (imza doğrulama ≥20), Chrome/Edge 137+, Firefox 129+, Safari 17+ | 3.1–3.11, 3.13–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| React Native | 1.5.0 | `@monaryo/react-native` | React Native 0.79+ (New Architecture); Swift 1.5.0 + Kotlin 1.5.0 aynası | 3.1–3.10, 3.11.7, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Capacitor | 1.5.0 | `@monaryo/capacitor` | Capacitor 9+; Swift 1.5.0 + Kotlin 1.5.0 aynası + `@monaryo/sdk` 1.5.0 (web) | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: yalnız web), 7.1–7.2, 7.4, 7.5–7.6 |
+| Kotlin Multiplatform | 1.5.0 | `com.monaryo:monaryo-kmp` | Kotlin 2.0+; Android API 24, iOS 15; Swift 1.5.0 + Kotlin 1.5.0 yerel SDK'ları üzerinde | 3.1–3.10, 3.11.7, 3.12–3.14, 7.1–7.2, 7.4, 7.5–7.6 |
+| Unity | 1.5.0 | `com.monaryo.unity` | Unity 6000.3; Swift 1.5.0 + Kotlin 1.5.0 aynası; Editor/masaüstü/WebGL C# | 3.1–3.14 (Amazon: yalnız Android; web ödemesi: WebGL, masaüstü, Editor), 7.1–7.2 (Editor'de hazır ekran yok), 7.4, 7.5–7.6 |
 
 1.0.0 SDK'ları 1.1 sunucusuyla çalışmaya devam eder: imza başlıklarını ve yeni uçları yok sayarlar.
 1.1.0 SDK'ları 1.2 sunucusuyla, 1.2.0 SDK'ları da yerleşimleri tanımayan sunucuyla çalışır: yeni alanlar isteğe bağlıdır.
@@ -1602,7 +1634,7 @@ Teklif ve doğrulama yüzeyi (3.7–3.9):
 1.3.0 SDK'ları 1.4 sunucusuyla değişmeden çalışır; satın alma denemesi olayları (3.6.1), müşteri merkezi akışı (3.14),
 hata nedenleri (7.5) ve hesap kimlikleri (7.6) 1.4.0 ile eklenir. 1.4.0 öncesi SDK'lar deneme olayı göndermediği için ödeme sağlığı raporunda görünmez.
 Geçici hak (3.4.4, 7.7), Apple Ads kaynağı (3.15) ve web satın almasını bağlama (3.16) 1.4.0 ile eklenir; 1.3.0 SDK'ları aynı
-sunucuyla değişmeden çalışır: yeni alanı yok sayarlar. 1.4.1 yalnız hazır ekran ve hata metinlerini 30 dile genişletir; API ve sözleşme değişmez. 1.4.2 sarmalayıcılara `getFlow` ve iOS mağaza iletisi bekletmesini (`deferStoreMessages`) ekler; Swift ve Kotlin ham akış belgesini de verir. Sözleşme değişmez.
+sunucuyla değişmeden çalışır: yeni alanı yok sayarlar. 1.4.1 yalnız hazır ekran ve hata metinlerini 30 dile genişletir; API ve sözleşme değişmez. 1.4.2 sarmalayıcılara `getFlow` ve iOS mağaza iletisi bekletmesini (`deferStoreMessages`) ekler; Swift ve Kotlin ham akış belgesini de verir. Sözleşme değişmez. 1.5.0 paywall çıkış anketini (7.1), uygulamadan web ödemesini (3.11.7) ve web ödemesinde kuponu ekler; eski SDK'lar anketi göstermez, sunucuyla değişmeden çalışır.
 
 Ek olarak sunucu SDK'sı (TypeScript, Node):
 - `MonaryoServer(secretKey).getSubscriber(appUserId)`.

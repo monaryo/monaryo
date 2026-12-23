@@ -13,6 +13,8 @@ import com.monaryo.amazon.InternalMonaryoApi
 import com.monaryo.internal.AmazonModule
 import com.monaryo.internal.AmazonPurchaseRequest
 import com.monaryo.internal.AmazonStore
+import com.monaryo.internal.CheckoutState
+import com.monaryo.internal.WebCheckoutLauncher
 import com.monaryo.internal.AndroidDeviceInfo
 import com.monaryo.internal.AndroidLogger
 import com.monaryo.internal.AttributeValidator
@@ -459,13 +461,88 @@ public class Monaryo internal constructor(
             logger.debug("Teklifler ağdan alınamadı (${e.code}); önbellekteki yanıt kullanılıyor.")
             cached
         }
-        if (useTestStore) return ProductMatcher.buildTestStore(raw)
-        if (amazon != null) return amazon.offerings(raw)
-        val subsIds = ProductMatcher.subscriptionIds(raw)
-        val inAppIds = ProductMatcher.inAppIds(raw)
-        val subs = if (subsIds.isEmpty()) emptyList() else billing.queryProductDetails(subsIds, ProductType.SUBS)
-        val inApps = if (inAppIds.isEmpty()) emptyList() else billing.queryProductDetails(inAppIds, ProductType.INAPP)
-        return ProductMatcher.build(raw, subs, inApps, logger)
+        webCheckoutInApp = raw.webCheckoutInApp
+        val built = when {
+            useTestStore -> ProductMatcher.buildTestStore(raw)
+            amazon != null -> amazon.offerings(raw)
+            else -> {
+                val subsIds = ProductMatcher.subscriptionIds(raw)
+                val inAppIds = ProductMatcher.inAppIds(raw)
+                val subs = if (subsIds.isEmpty()) emptyList() else billing.queryProductDetails(subsIds, ProductType.SUBS)
+                val inApps = if (inAppIds.isEmpty()) emptyList() else billing.queryProductDetails(inAppIds, ProductType.INAPP)
+                ProductMatcher.build(raw, subs, inApps, logger)
+            }
+        }
+        return Offerings(built.current, built.all, built.experiment, raw.webCheckoutInApp)
+    }
+
+    /** Son tekliflerdeki uygulamadan web ödemesi ayarı (sözleşme 3.11.7). */
+    @Volatile private var webCheckoutInApp: WebCheckoutInApp? = null
+
+    /**
+     * Paketin bu cihazda uygulamadan web ödemesiyle satılabileceğini söyler (sözleşme 3.11.7): paketin web ürünü var,
+     * konsolda uygulamadan web ödemesi açık ve Google Play mağaza ülkesi seçilen ülkeler arasında. "Web ile satın al"
+     * düğmesini yalnız `true` iken gösterin. Amazon Appstore ve Test Store'da her zaman `false`.
+     */
+    public suspend fun isWebPurchaseAvailable(pkg: Package): Boolean {
+        if (pkg.webProduct == null || useTestStore || amazon != null) return false
+        if (webCheckoutInApp == null) runCatching { getOfferings() }
+        return webCheckoutInApp?.allows(billing.storeCountry()) == true
+    }
+
+    /**
+     * Paketi Google Play yerine ödeme sağlayıcınızın sayfasında satar (sözleşme 3.11.7); mağaza komisyonu ödenmez.
+     *
+     * Sayfa Custom Tab olarak açılır (destekleyen tarayıcı yoksa varsayılan tarayıcıda). SDK durumu 2 saniyede bir sorar;
+     * ödeme tamamlanınca güncel [CustomerInfo] döner. Kullanıcı uygulamaya ödemeden dönerse `purchase_cancelled`.
+     * Google Play kuralları ülkeye göre değişir; hangi ülkelerde sunulacağını konsolda siz seçersiniz.
+     *
+     * @param couponCode Konsolda tanımlı kupon kodu (1.5.0, sözleşme 3.11.2); boşluklar kırpılır, büyük harfe çevrilmez, boşsa
+     *   gönderilmez. İndirimi ödeme sağlayıcısı uygular.
+     * @throws MonaryoException paketin web ürünü yoksa `store_not_available`; ayar kapalıysa ya da ülke listede değilse
+     *   sunucudan `web_checkout_not_allowed` / `web_checkout_country_not_allowed`; kupon uygulanamazsa sunucunun `coupon_…`
+     *   kodu (ör. `coupon_provider_unsupported`; ödeme sayfası açılmaz); ödeme başarısızsa `checkout_failed`.
+     */
+    public suspend fun purchaseOnWeb(activity: Activity, pkg: Package, couponCode: String? = null): CustomerInfo {
+        val web = pkg.webProduct ?: throw MonaryoException(
+            MonaryoException.STORE_NOT_AVAILABLE,
+            "Paketin web ürünü yok (sözleşme 3.11.1).",
+        )
+        val user = identity.currentAppUserId
+        val created = api.createCheckout(
+            appUserId = user,
+            productId = web.productId,
+            offeringId = pkg.offeringIdentifier,
+            locale = java.util.Locale.getDefault().toLanguageTag(),
+            storefrontCountry = billing.storeCountry(),
+            idempotencyKey = java.util.UUID.randomUUID().toString(),
+            couponCode = couponCode,
+        )
+        finishedCheckout(user, created)?.let { return it }
+        val url = created.url ?: throw MonaryoException(MonaryoException.INVALID_RESPONSE, "Ödeme oturumunun adresi yok.")
+        val returned = WebCheckoutLauncher.open(activity, url)
+        try {
+            val deadline = System.currentTimeMillis() + CHECKOUT_POLL_TIMEOUT_MS
+            var returnedChecks = 0
+            while (System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(CHECKOUT_POLL_INTERVAL_MS)
+                val wasBack = returned.isBack
+                val state = api.getCheckout(created.id, user)
+                finishedCheckout(user, state)?.let { return it }
+                // Uygulamaya dönüldükten sonra ödeme sürüyorsa (processing) beklenir; oturum hâlâ açıksa üç denemede vazgeçilmiş sayılır.
+                if (wasBack && state.status == "open" && ++returnedChecks >= 3) break
+            }
+        } finally {
+            returned.stop()
+        }
+        throw MonaryoException(MonaryoException.PURCHASE_CANCELLED, "Ödeme tamamlanmadı.")
+    }
+
+    private fun finishedCheckout(user: String, state: CheckoutState): CustomerInfo? = when (state.status) {
+        "completed" -> state.subscriber?.let { accept(user, it) }
+        "expired" -> throw MonaryoException(MonaryoException.PURCHASE_CANCELLED, "Ödeme oturumunun süresi doldu.")
+        "failed" -> throw MonaryoException(MonaryoException.CHECKOUT_FAILED, "Ödeme sağlayıcıda tamamlanmadı.", status = 402)
+        else -> null
     }
 
     /** Paywall'u gösterilecek teklifi yükler; teklif yoksa açıklayıcı hata fırlatır. */
@@ -1315,6 +1392,7 @@ public class Monaryo internal constructor(
         packageId: String? = null,
         locale: String? = null,
         exitOffer: Boolean = false,
+        surveyOption: String? = null,
     ): PaywallEvent? {
         val paywall = offering.paywall ?: return null
         val event = PaywallEvent(
@@ -1332,6 +1410,7 @@ public class Monaryo internal constructor(
             // Yalnız sunucudan gelen yerleşim bildirilir: alanı tanımayan eski sunucu olayı reddederdi.
             placement = paywall.placement,
             exitOffer = exitOffer,
+            surveyOption = surveyOption.takeIf { type == PaywallEventType.PAYWALL_SURVEY_RESPONSE },
         )
         eventQueue.add(event)
         scope.launch { flushEvents() }
@@ -1345,7 +1424,9 @@ public class Monaryo internal constructor(
      *
      * @param packageId [PaywallEventType.PURCHASE_STARTED] için zorunlu paket kimliği.
      * @param locale Verilmezse cihazın dili.
-     * @throws MonaryoException [PaywallEventType.PURCHASE_STARTED] olayında [packageId] yoksa `validation_failed`.
+     * @param surveyOption [PaywallEventType.PAYWALL_SURVEY_RESPONSE] için zorunlu anket seçeneği kimliği; öteki türlerde gönderilmez.
+     * @throws MonaryoException [PaywallEventType.PURCHASE_STARTED] olayında [packageId], [PaywallEventType.PAYWALL_SURVEY_RESPONSE]
+     *   olayında geçerli bir [surveyOption] yoksa `validation_failed`.
      */
     @JvmOverloads
     public fun trackPaywallEvent(
@@ -1353,6 +1434,7 @@ public class Monaryo internal constructor(
         offering: Offering,
         packageId: String? = null,
         locale: String? = null,
+        surveyOption: String? = null,
     ) {
         if (type == PaywallEventType.PURCHASE_STARTED && packageId.isNullOrEmpty()) {
             throw MonaryoException(
@@ -1361,7 +1443,14 @@ public class Monaryo internal constructor(
                 fields = mapOf("packageId" to "required"),
             )
         }
-        enqueuePaywallEvent(type, offering, packageId, locale ?: Locale.getDefault().toLanguageTag())
+        if (type == PaywallEventType.PAYWALL_SURVEY_RESPONSE && !PaywallExitSurvey.isValidOptionId(surveyOption)) {
+            throw MonaryoException(
+                MonaryoException.VALIDATION_FAILED,
+                "paywall_survey_response olayında geçerli bir surveyOption zorunludur.",
+                fields = mapOf("surveyOption" to if (surveyOption.isNullOrEmpty()) "required" else "invalid"),
+            )
+        }
+        enqueuePaywallEvent(type, offering, packageId, locale ?: Locale.getDefault().toLanguageTag(), surveyOption = surveyOption)
     }
 
     /** Bekleyen paywall ve akış olaylarını hemen göndermeyi dener. Olaylar kendiliğinden de gönderilir; hata fırlatılmaz. */
@@ -1672,6 +1761,10 @@ public class Monaryo internal constructor(
     }
 
     public companion object {
+        /** Web ödeme durumunun sorulma aralığı ve en uzun bekleme (sözleşme 3.11.3). */
+        private const val CHECKOUT_POLL_INTERVAL_MS = 2_000L
+        private const val CHECKOUT_POLL_TIMEOUT_MS = 600_000L
+
         /** Varsayılan Monaryo API adresi. */
         public const val DEFAULT_BASE_URL: String = "https://api.monaryo.com"
 

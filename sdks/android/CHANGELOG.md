@@ -4,6 +4,23 @@ Monaryo Android SDK'sındaki (`com.monaryo:monaryo-android`) tüm önemli deği�
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarını, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarını izler.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Uygulamadan web ödemesi (sözleşme 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(activity, pkg)`. Paket mağaza yerine ödeme sağlayıcısının sayfasında, uygulama içinde
+  satılır; konsoldaki ayar ve ülke listesine uyulur. Yeni hata kodları: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Çıkış anketi (1.5.0, sözleşme 7.1): paywall belgesinde `exitSurvey` varsa kullanıcı satın almadan kapatınca (kapatma düğmesi ya da
+  geri tuşu; çıkış teklifi varsa o da satın alınmadan kapandıktan sonra) "neden?" sorusu `ModalBottomSheet` olarak sorulur. Sıklık
+  (`session`/`days`, paywall kimliğiyle cihazda saklanır) ve `sampleRate` cihazda uygulanır. Seçilen yanıt `paywall_survey_response`
+  olayıyla (`surveyOption`) gönderilir, "Geç" olay üretmez; `onDismiss` anket kapanınca bir kez çağrılır. `presentPaywall` de aynı
+  davranışı izler. Yeni API: `PaywallDocument.exitSurvey`, `PaywallExitSurvey`, `PaywallSurveyOption`,
+  `PaywallEventType.PAYWALL_SURVEY_RESPONSE`, `trackPaywallEvent(..., surveyOption)`. "Geç" düğmesinin metni 30 dilde.
+- Web ödemesinde kupon (1.5.0, sözleşme 3.11.2): `purchaseOnWeb(activity, pkg, couponCode = "YAZ25")`. Kod kırpılarak gönderilir,
+  boşsa gönderilmez; uygulanamayan kupon ödeme sayfası açılmadan sunucunun `coupon_…` koduyla `MonaryoException` olur
+  (`MonaryoException.COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_PROVIDER_UNSUPPORTED` vb.).
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

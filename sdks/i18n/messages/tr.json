@@ -16,6 +16,7 @@
     "errorMessage": "Bağlantınızı kontrol edip yeniden deneyin.",
     "retry": "Yeniden dene",
     "close": "Kapat",
+    "surveySkip": "Geç",
     "ok": "Tamam",
     "statusActive": "Etkin",
     "statusGracePeriod": "Ödeme sorunu (ek süre)",

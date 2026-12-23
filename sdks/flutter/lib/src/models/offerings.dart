@@ -237,7 +237,20 @@ class Offerings {
     required this.currentOfferingId,
     required this.all,
     this.experiment,
+    this.webCheckoutInApp,
   });
+
+  /// Uygulamadan web ödemesi ayarı (sözleşme 3.11.7); sunucu göndermediyse
+  /// `null` (kapalı sayılır).
+  final WebCheckoutInApp? webCheckoutInApp;
+
+  /// Aynı tekliflerin [webCheckoutInApp] ile kopyası.
+  Offerings withWebCheckout(WebCheckoutInApp? inApp) => Offerings(
+    currentOfferingId: currentOfferingId,
+    all: all,
+    experiment: experiment,
+    webCheckoutInApp: inApp,
+  );
 
   /// Panelde "geçerli" olarak işaretlenen teklifin kimliği.
   final String? currentOfferingId;
@@ -251,6 +264,70 @@ class Offerings {
   /// Geçerli teklif; tanımlı değilse `null`.
   Offering? get current =>
       currentOfferingId == null ? null : all[currentOfferingId];
+}
+
+/// Uygulamadan web ödemesi ayarı (sözleşme 3.11.7). Geliştirici konsolda açar
+/// ve mağaza ülkelerini seçer; liste boşsa her ülkede açıktır. Mağaza
+/// kurallarına uyum kararı geliştiricinindir.
+class WebCheckoutInApp {
+  /// Yeni bir [WebCheckoutInApp] oluşturur.
+  const WebCheckoutInApp({required this.enabled, required this.countries});
+
+  /// `webCheckout` nesnesinden çözer; yoksa ya da bozuksa `null`.
+  static WebCheckoutInApp? tryParse(Object? webCheckout) {
+    if (webCheckout is! Map) return null;
+    final Object? inApp = webCheckout['inApp'];
+    if (inApp is! Map) return null;
+    final Object? countries = inApp['countries'];
+    return WebCheckoutInApp(
+      enabled: inApp['enabled'] == true,
+      countries: List<String>.unmodifiable(<String>[
+        if (countries is List)
+          for (final Object? c in countries)
+            if (c is String && c.length == 2) c.toUpperCase(),
+      ]),
+    );
+  }
+
+  /// Açık mı.
+  final bool enabled;
+
+  /// İki harfli mağaza ülkeleri (ISO 3166-1 alfa-2).
+  final List<String> countries;
+
+  /// Bu mağaza ülkesinde sunulur mu. App Store üç harfli kod verir; [alpha3]
+  /// ile iki harfe çevrilir.
+  bool allows(String? storeCountry) {
+    if (!enabled) return false;
+    if (countries.isEmpty) return true;
+    final String? code = storeCountry?.trim().toUpperCase();
+    if (code == null || code.isEmpty) return false;
+    final String? two = code.length == 3 ? alpha3[code] : code;
+    return two != null && countries.contains(two);
+  }
+
+  /// App Store'un sattığı bölgelerin alfa-3 → alfa-2 karşılığı.
+  static final Map<String, String> alpha3 = <String, String>{
+    for (final String pair in _pairs.split(' '))
+      pair.substring(0, 3): pair.substring(3),
+  };
+
+  static const String _pairs =
+      'AFGAF ALBAL DZADZ AGOAO AIAAI ATGAG ARGAR ARMAM AUSAU AUTAT AZEAZ BHSBS '
+      'BHRBH BRBBB BLRBY BELBE BLZBZ BENBJ BMUBM BTNBT BOLBO BIHBA BWABW BRABR '
+      'VGBVG BRNBN BGRBG BFABF KHMKH CMRCM CANCA CPVCV CYMKY TCDTD CHLCL CHNCN '
+      'COLCO CODCD COGCG CRICR CIVCI HRVHR CYPCY CZECZ DNKDK DMADM DOMDO ECUEC '
+      'EGYEG SLVSV ESTEE SWZSZ FJIFJ FINFI FRAFR GABGA GMBGM GEOGE DEUDE GHAGH '
+      'GRCGR GRDGD GTMGT GNBGW GUYGY HNDHN HKGHK HUNHU ISLIS INDIN IDNID IRQIQ '
+      'IRLIE ISRIL ITAIT JAMJM JPNJP JORJO KAZKZ KENKE KORKR XKSXK KWTKW KGZKG '
+      'LAOLA LVALV LBNLB LBRLR LBYLY LTULT LUXLU MACMO MDGMG MWIMW MYSMY MDVMV '
+      'MLIML MLTMT MRTMR MUSMU MEXMX FSMFM MDAMD MNGMN MNEME MSRMS MARMA MOZMZ '
+      'MMRMM NAMNA NRUNR NPLNP NLDNL NZLNZ NICNI NERNE NGANG MKDMK NORNO OMNOM '
+      'PAKPK PLWPW PANPA PNGPG PRYPY PERPE PHLPH POLPL PRTPT QATQA ROURO RUSRU '
+      'RWARW STPST SAUSA SENSN SRBRS SYCSC SLESL SGPSG SVKSK SVNSI SLBSB ZAFZA '
+      'ESPES LKALK KNAKN LCALC VCTVC SURSR SWESE CHECH TWNTW TJKTJ TZATZ THATH '
+      'TONTO TTOTT TUNTN TURTR TKMTM TCATC UGAUG UKRUA AREAE GBRGB USAUS URYUY '
+      'UZBUZ VUTVU VENVE VNMVN YEMYE ZMBZM ZWEZW';
 }
 
 /// `/sdk/v1/offerings` yanıtındaki ham paket.

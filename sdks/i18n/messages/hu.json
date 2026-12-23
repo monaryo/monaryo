@@ -16,6 +16,7 @@
     "errorMessage": "Ellenőrizd a kapcsolatot, és próbáld újra.",
     "retry": "Újra",
     "close": "Bezárás",
+    "surveySkip": "Kihagyás",
     "ok": "OK",
     "statusActive": "Aktív",
     "statusGracePeriod": "Fizetési probléma (türelmi idő)",

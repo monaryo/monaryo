@@ -149,6 +149,29 @@ public final class MonaryoRNBridge: NSObject, @unchecked Sendable {
         }
     }
 
+    @objc(purchaseOnWebWithOfferingIdentifier:packageIdentifier:couponCode:resolve:reject:)
+    public func purchaseOnWeb(
+        offeringIdentifier: String,
+        packageIdentifier: String,
+        couponCode: String?,
+        resolve: @escaping Resolve,
+        reject: @escaping Reject
+    ) {
+        run(resolve, reject) { [state] monaryo in
+            let package = try await state.resolvePackage(monaryo, offering: offeringIdentifier, identifier: packageIdentifier)
+            let info = try await monaryo.purchaseOnWeb(package: package, couponCode: couponCode)
+            return try BridgeJSON.string(from: try BridgeJSON.customerInfoObject(info))
+        }
+    }
+
+    @objc(isWebPurchaseAvailableWithOfferingIdentifier:packageIdentifier:resolve:reject:)
+    public func isWebPurchaseAvailable(offeringIdentifier: String, packageIdentifier: String, resolve: @escaping Resolve, reject: @escaping Reject) {
+        run(resolve, reject) { [state] monaryo in
+            let package = try await state.resolvePackage(monaryo, offering: offeringIdentifier, identifier: packageIdentifier)
+            return NSNumber(value: await monaryo.isWebPurchaseAvailable(package: package))
+        }
+    }
+
     // MARK: - Abone bilgisi, teklifler, satın alma
 
     @objc public func getCustomerInfo(forceRefresh: Bool, resolve: @escaping Resolve, reject: @escaping Reject) {

@@ -8,7 +8,7 @@ Kotlin SDK'sına (`com.monaryo`, Google Play Billing 8.3.0), iOS'ta **MonaryoSwi
 istekleri, önbellek, imza doğrulama ve mağaza akışları yerel SDK'larda yapılır (`X-Monaryo-SDK` başlığını da yerel
 katman gönderir); bu paket doğrulama, model çevirisi ve tek tip hata kodları ekler.
 
-- Sürüm: 1.4.2 (değişiklikler: [CHANGELOG.md](./CHANGELOG.md), English: [CHANGELOG.en.md](./CHANGELOG.en.md))
+- Sürüm: 1.5.0 (değişiklikler: [CHANGELOG.md](./CHANGELOG.md), English: [CHANGELOG.en.md](./CHANGELOG.en.md))
 - Sözleşme: `contracts/sdk-v1.md` (3.1–3.10, 3.6.1, 7, 7.2, 7.5, 7.6)
 
 ## Sürüm uyumluluğu
@@ -18,8 +18,8 @@ katman gönderir); bu paket doğrulama, model çevirisi ve tek tip hata kodları
 | Kotlin | 2.0.21 (tüketici proje 2.0.21 ya da daha yenisi olmalı) |
 | Gradle / AGP / JDK | Gradle 8.11.1, AGP 8.7.3, JDK 17 |
 | Hedefler | `androidTarget()` (minSdk 24, compileSdk 35, JVM 17), `iosArm64()`, `iosSimulatorArm64()`, `iosX64()` |
-| Android yerel SDK | `com.monaryo:monaryo-android` 1.4.2 (Play Billing 8.3.0) |
-| iOS yerel SDK | MonaryoSwift 1.4.2 (iOS 15+, Swift 6) + bu klasördeki `MonaryoKMPBridge` Swift paketi |
+| Android yerel SDK | `com.monaryo:monaryo-android` 1.5.0 (Play Billing 8.3.0) |
+| iOS yerel SDK | MonaryoSwift 1.5.0 (iOS 15+, Swift 6) + bu klasördeki `MonaryoKMPBridge` Swift paketi |
 | Kütüphaneler | kotlinx-coroutines 1.9.0 (`api`), kotlinx-serialization-json 1.7.3, atomicfu 0.25.0 |
 
 ## Kurulum
@@ -50,7 +50,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation("com.monaryo:monaryo-kmp:1.4.2")
+            implementation("com.monaryo:monaryo-kmp:1.5.0")
         }
     }
 }
@@ -171,13 +171,14 @@ Bütün işlevler `com.monaryo.kmp.Monaryo` nesnesindedir; aksi belirtilmedikçe
 | `appAccountToken(appUserId): String`, `obfuscatedAccountId(appUserId): String` (`suspend` değil) | 1.4.0: satın almayı aboneye bağlayan mağaza kimlikleri (sözleşme 7.6); saf işlevler |
 | `logIn(appUserId): LogInResult`, `logOut(): CustomerInfo` | Kimlik bağlama ve yeni anonim kimlik |
 | `redeemWebPurchase(codeOrUrl): CustomerInfo` | Satın alma bağlantısından kimliksiz yapılan satın almayı geçerli kullanıcıya bağlar (sözleşme 3.16) |
+| `isWebPurchaseAvailable(pkg): Boolean`, `purchaseOnWeb(pkg, couponCode = null): CustomerInfo` | 1.5.0: uygulamadan web ödemesi (sözleşme 3.11.7). Konsolda açılır ve ülke seçilir; sayfa uygulama içinde açılır. `couponCode` konsolda tanımlı kupondur (3.11.2): kırpılır, boşsa gönderilmez; Android'de Kotlin SDK'sına, iOS'ta MonaryoSwift'e iletilir. Hatalar: `purchase_cancelled`, `web_checkout_not_allowed`, `web_checkout_country_not_allowed`, `checkout_failed`, kupon uygulanamazsa ödeme sayfası açılmadan `MonaryoErrorCode.COUPON_…` (`coupon_invalid`, `coupon_expired`, `coupon_provider_unsupported` vb.) |
 | `setAttributes(map): SetAttributesResult` | Abone öznitelikleri (sözleşme 3.5); `null` değer siler. Rezerve `$refundDataConsent` anahtarı (1.3.0) Apple iade incelemesi için bilgi paylaşma iznini taşır |
 | `setEmail`, `setDisplayName`, `setPhoneNumber`, `setPushToken`, `setAdvertisingId`, `setAttConsentStatus` | Kısayollar. `setPushToken`: iOS `$apnsTokens`, Android `$fcmTokens`; `setAdvertisingId`: iOS `$idfa`, Android `$gpsAdId`; `setAttConsentStatus` yalnız iOS (Android'de `unsupported_platform`) |
 | `getOffers(productId = null): List<StoreOffer>` | Konsoldaki etkin teklifler ve abonenin uygunluğu (sözleşme 3.8) |
 | `presentOfferCodeRedemption(offer = null)` | iOS: App Store kod kullanım ekranı. Android: teklifin `redemptionUrl` adresi (`offer_code` türünde teklif zorunlu) |
 | `getWallet(): Wallet`, `getWalletTransactions(currency, limit, cursor): WalletTransactionPage` | Sanal para bakiyeleri ve hareketleri (sözleşme 3.10) |
 | `spendCurrency(currency, amount, reference, idempotencyKey): WalletOperation` | Cüzdandan harcama |
-| `presentPaywall(offeringId = null): PaywallResult` | Yerel paywall'u modal gösterir: `Purchased`, `Restored`, `Cancelled`, `Error`. Gösterim hatası istisna değil `Error` sonucudur; paketlerin hiçbiri mağazada yoksa ekran açılmadan `paywall_no_packages` döner |
+| `presentPaywall(offeringId = null): PaywallResult` | Yerel paywall'u modal gösterir: `Purchased`, `Restored`, `Cancelled`, `Error`. Gösterim hatası istisna değil `Error` sonucudur; paketlerin hiçbiri mağazada yoksa ekran açılmadan `paywall_no_packages` döner. 1.5.0: belgede `exitSurvey` varsa satın almadan kapatınca "neden?" sorusu sorulur (Android'de Kotlin SDK, iOS'ta MonaryoSwift çizer); sonuç anket kapanınca bir kez döner |
 | `setPaywallVariables(map)` | 1.4.0: paywall metinlerindeki `{{custom.ad}}` değerleri; yalnız bellekte tutulur, `logOut` ile silinir |
 | `getOfferings(placement): Offerings` | Yerleşime atanmış teklifler |
 | `changeSubscription(pkg, replacementMode = AUTOMATIC, oldProductId = null): PurchaseResult` | Plan değişimi; iOS'ta değişimi App Store yönetir |
@@ -477,7 +478,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.** iOS'ta `androidStore` yok 
 1. Android uygulama modülüne (ya da `androidMain`) isteğe bağlı artifact'i ekleyin:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
+   implementation("com.monaryo:monaryo-android-amazon:1.5.0")
    ```
 2. `AppstoreAuthenticationKey.pem` dosyasını indirin (Amazon Developer Console > My Apps > uygulama > Additional information > **View public key**) ve `app/src/main/assets/` altına koyun. Dosya yoksa Amazon satın almayı başlatmaz; logcat `DATA_AUTH_KEY_LOAD_FAILURE` yazar.
 3. Monaryo konsolunda Amazon SKU'larını ürün olarak ekleyip paketlere bağlayın (abonelikte dönem SKU'su) ve paylaşılan anahtarı girin: `docs/amazon-appstore.md`.
@@ -543,7 +544,7 @@ bağlı öznitelikler [MonaryoSwift README](https://github.com/monaryo/monaryo/b
 - iOS'ta ortak modülün framework'ü **statik** olmalı ve `MonaryoKMPBridge` paketi uygulama hedefine eklenmelidir.
   `ios-bridge` paketi MonaryoSwift'e depodaki göreli yolla (`../../swift`) bağlıdır; klasör yerleşimi korunmalıdır.
   Kotlin kitaplığı Maven Central'den gelir, köprü paketi ise depo kopyasından eklenir.
-- Android artefaktı `com.monaryo:monaryo-android:1.4.2` bağımlılığını bildirir; iki paket de Maven Central'dedir.
+- Android artefaktı `com.monaryo:monaryo-android:1.5.0` bağımlılığını bildirir; iki paket de Maven Central'dedir.
 - Paywall ve Customer Center yalnız modal olarak sunulur; Compose / SwiftUI bileşeni olarak gömmek için yerel SDK'lar
   doğrudan kullanılmalıdır.
 - Android'de satın alma ve sunum için öndeki bir `Activity` gerekir; yoksa `store_error` / `presentation_unavailable`

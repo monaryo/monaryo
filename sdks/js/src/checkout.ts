@@ -240,6 +240,16 @@ function isSafeCheckoutUrl(value: string | null): value is string {
   }
 }
 
+/** Kupon kodu kırpılır; boşsa gönderilmez. Büyük/küçük harf sunucuya olduğu gibi gider (sözleşme 3.11.2). */
+function normalizeCouponCode(code: string | undefined): string | undefined {
+  if (code === undefined || code === null) return undefined;
+  if (typeof code !== 'string') {
+    throw new MonaryoError({ code: 'validation_failed', status: 0, message: 'Monaryo: couponCode metin olmalı', fields: { couponCode: 'invalid' } });
+  }
+  const trimmed = code.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 function normalizeBuyer(buyer: CheckoutBuyer | undefined): Record<string, string> | undefined {
   if (buyer === undefined || buyer === null) return undefined;
   if (!isObject(buyer)) throw configurationError('buyer bir nesne olmalı');
@@ -403,9 +413,11 @@ export class CheckoutController {
     let popup: PopupLike | null = null;
     let urls: { successUrl?: string; cancelUrl?: string };
     let buyer: Record<string, string> | undefined;
+    let couponCode: string | undefined;
     const wantsPopup = !external && (options.checkout ?? this.settings.checkout) === 'popup';
     try {
       buyer = normalizeBuyer(options.buyer);
+      couponCode = normalizeCouponCode(options.couponCode);
       urls = this.returnUrls(view, options, wantsPopup, external !== undefined);
       if (wantsPopup) {
         popup = this.openPopup(view!);
@@ -434,6 +446,7 @@ export class CheckoutController {
     const locale = options.locale ?? checkoutLocale(view?.navigator?.language);
     if (locale) body['locale'] = locale;
     if (buyer) body['buyer'] = buyer;
+    if (couponCode) body['couponCode'] = couponCode;
 
     return this.attempt(view, popup, external, body, active).finally(() => {
       options.signal?.removeEventListener('abort', onAbort);

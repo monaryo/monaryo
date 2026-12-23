@@ -156,6 +156,15 @@ namespace MonaryoSdk
         /// <summary>Web satın almasını geçerli kullanıcıya bağlar (sözleşme 3.16); yanıt <c>CustomerInfo</c> JSON'udur.</summary>
         Task<string> RedeemWebPurchaseAsync(string code);
 
+        /// <summary>
+        /// Paketi uygulamadan web ödemesiyle satar (sözleşme 3.11.7); yanıt <c>CustomerInfo</c> JSON'udur.
+        /// <paramref name="couponCode"/> isteğe bağlı kupon kodudur (1.5.0); <c>null</c> ise gönderilmez.
+        /// </summary>
+        Task<string> PurchasePackageOnWebAsync(string offeringIdentifier, string packageIdentifier, string couponCode);
+
+        /// <summary>Paket bu cihazda web ödemesiyle satılabilir mi (sözleşme 3.11.7).</summary>
+        Task<bool> IsWebPurchaseAvailableAsync(string offeringIdentifier, string packageIdentifier);
+
         Task<string> SetAttributesAsync(string attributesJson);
 
         /// <summary>AdServices jetonunu Monaryo'ya gönderir (yalnız iOS); yanıt durum metnidir.</summary>

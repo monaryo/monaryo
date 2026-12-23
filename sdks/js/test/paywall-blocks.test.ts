@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { buildPaywallModel, fillPaywallPlaceholders, parsePaywallDocument, renderPaywall } from '../dist/esm/index.js';
 import type { Offering, PaywallEventInput, PaywallPackagePrice, RenderPaywallOptions } from '../dist/esm/index.js';
 import { parseOfferingsResponse } from '../dist/esm/parse.js';
+import { markExitSurveyShown, shouldShowExitSurvey } from '../dist/esm/paywall-blocks.js';
+import { PAYWALL_SDK_STRINGS, paywallSdkStrings } from '../dist/esm/paywall-sdk-strings.js';
 import { createContainer, type FakeElement } from './dom.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -27,6 +29,13 @@ const stored = new Map<string, string>();
 
 function blocks(): any {
   return JSON.parse(readFileSync(new URL('../../../contracts/examples/paywall-v1.blocks.example.json', import.meta.url), 'utf8'));
+}
+
+/** Çıkış teklifi testleri anketten bağımsız olsun diye anketsiz belge. */
+function withoutSurvey(): any {
+  const doc = blocks();
+  delete doc.exitSurvey;
+  return doc;
 }
 
 function offeringsWith(document: any, paywall: any = {}): Offering {
@@ -298,7 +307,7 @@ describe('paywall: çıkış teklifi', () => {
 
   it('kapatınca bir kez gösterilir ve olayları işaretli gönderilir', () => {
     let closed = 0;
-    const { container, draw, events } = setup(blocks(), { onClose: () => closed++ }, { exitOffer, experimentId: 'e1', variant: 'a', placement: 'onboarding' });
+    const { container, draw, events } = setup(withoutSurvey(), { onClose: () => closed++ }, { exitOffer, experimentId: 'e1', variant: 'a', placement: 'onboarding' });
     const handle = draw();
     close(container);
     assert.equal(closed, 0);
@@ -325,7 +334,7 @@ describe('paywall: çıkış teklifi', () => {
 
   it('gün sınırı dolmadan gösterilmez', () => {
     let closed = 0;
-    const { container, draw, id } = setup(blocks(), { onClose: () => closed++ }, { exitOffer });
+    const { container, draw, id } = setup(withoutSurvey(), { onClose: () => closed++ }, { exitOffer });
     stored.set(`monaryo.paywall.exit.${id}`, String(NOW - 6 * 86_400_000));
     draw().selectPackage('$annual');
     close(container);
@@ -333,16 +342,216 @@ describe('paywall: çıkış teklifi', () => {
   });
 
   it('ayrı paywall belgesini kapatma düğmesiyle çizer', () => {
-    const separate = blocks();
+    const separate = withoutSurvey();
     separate.closeButton = false;
     delete separate.exitOffer;
     separate.strings.tr.title = 'Gitmeden önce';
-    const { container, draw, events } = setup(blocks(), {}, { exitOffer: { ...exitOffer, paywall: { id: 'geri', version: 2, document: separate } } });
+    const { container, draw, events } = setup(withoutSurvey(), {}, { exitOffer: { ...exitOffer, paywall: { id: 'geri', version: 2, document: separate } } });
     draw();
     close(container);
     assert.equal(container.byClass('monaryo-paywall__title')[0]!.textContent, 'Gitmeden önce');
     assert.equal(events.at(-1)!.paywallId, 'geri');
     close(container);
     assert.equal(container.byClass('monaryo-paywall').length, 0);
+  });
+});
+
+describe('paywall: çıkış anketi', () => {
+  const exitOffer = { offeringId: 'winback', frequency: { type: 'days', days: 7 } };
+  const close = (container: FakeElement) => container.byClass('monaryo-paywall__close')[0]!.click();
+  const dialog = (document: { body: FakeElement }) => document.body.byRole('dialog')[0];
+  const options = (document: { body: FakeElement }) => document.body.byClass('monaryo-paywall-survey__option');
+  const skip = (document: { body: FakeElement }) => document.body.byClass('monaryo-paywall-survey__skip')[0]!;
+  // Örnek belgede sampleRate 50: testler rastgeleliği sabitler.
+  const random = (value: number) => mock.method(Math, 'random', () => value);
+  afterEach(() => mock.restoreAll());
+
+  it('belgedeki anketi çözer; sampleRate verilmezse 100, sıklık verilmezse yoktur', () => {
+    const parsed = parsePaywallDocument(blocks());
+    assert.deepEqual(parsed.exitSurvey, {
+      questionKey: 'surveyQuestion',
+      options: [
+        { id: 'too_expensive', labelKey: 'surveyTooExpensive' },
+        { id: 'just_looking', labelKey: 'surveyJustLooking' },
+        { id: 'missing_feature', labelKey: 'surveyMissingFeature' },
+      ],
+      sampleRate: 50,
+      frequency: { type: 'days', days: 7 },
+    });
+    const doc = blocks();
+    delete doc.exitSurvey.sampleRate;
+    delete doc.exitSurvey.frequency;
+    assert.deepEqual(parsePaywallDocument(doc).exitSurvey, { questionKey: 'surveyQuestion', options: parsed.exitSurvey!.options, sampleRate: 100 });
+    doc.exitSurvey.frequency = { type: 'session' };
+    assert.deepEqual(parsePaywallDocument(doc).exitSurvey!.frequency, { type: 'session' });
+    assert.equal(parsePaywallDocument(withoutSurvey()).exitSurvey, undefined);
+  });
+
+  it('kurallara uymayan anketi yok sayar; paywall yine çizilir', () => {
+    const broken: Array<(doc: any) => void> = [
+      (doc) => doc.exitSurvey.options.splice(1),
+      (doc) => (doc.exitSurvey.options[1].id = 'too_expensive'),
+      (doc) => (doc.exitSurvey.options[0].id = 'Too-Expensive'),
+      (doc) => (doc.exitSurvey.options[0].labelKey = 'yok'),
+      (doc) => (doc.exitSurvey.questionKey = 'yok'),
+      (doc) => (doc.exitSurvey.sampleRate = 0),
+      (doc) => (doc.exitSurvey.frequency = { type: 'days' }),
+      (doc) => (doc.exitSurvey.frequency = { type: 'always' }),
+      (doc) => (doc.closeButton = false),
+    ];
+    for (const breakIt of broken) {
+      const doc = blocks();
+      breakIt(doc);
+      const parsed = parsePaywallDocument(doc);
+      assert.equal(parsed.exitSurvey, undefined);
+      assert.ok(parsed.components.length > 0);
+    }
+  });
+
+  it('"Geç" metni 30 dilde bulunur; bölge dile, bilinmeyen dil İngilizceye düşer', () => {
+    const languages = 'tr en de fr es pt it ar ru ja he nl pl uk ro cs hu el bg sv da nb fi zh ko hi id vi th az'.split(' ');
+    assert.deepEqual(Object.keys(PAYWALL_SDK_STRINGS).sort(), [...languages].sort());
+    for (const language of languages) assert.notEqual((PAYWALL_SDK_STRINGS as any)[language].surveySkip.trim(), '');
+    assert.equal(paywallSdkStrings('tr').surveySkip, 'Geç');
+    assert.equal(paywallSdkStrings('th').surveySkip, 'ข้าม');
+    assert.equal(paywallSdkStrings('pt-BR').surveySkip, 'Pular');
+    assert.equal(paywallSdkStrings('zh_Hans_CN').surveySkip, '跳过');
+    assert.equal(paywallSdkStrings('sw').surveySkip, 'Skip');
+  });
+
+  it('sıklık ve örnekleme cihazda belirlenir', () => {
+    const store = new Map<string, string>();
+    const state = { get: (key: string) => store.get(key) ?? null, set: (key: string, value: string) => void store.set(key, value) };
+    const survey = parsePaywallDocument(blocks()).exitSurvey!;
+    const session = new Set<string>();
+    const ask = (definition: any, now = NOW, value = 0) => shouldShowExitSurvey(definition, 'pw', session, state, now, () => value);
+
+    assert.equal(ask(survey, NOW, 0.49), true);
+    assert.equal(ask(survey, NOW, 0.5), false, 'sampleRate 50: rastgele değer %50 ve üstü sorulmaz');
+    markExitSurveyShown('pw', session, state, NOW);
+    assert.equal(store.get('monaryo.paywall.survey.pw'), String(NOW));
+    session.clear();
+    assert.equal(ask(survey, NOW + 6 * 86_400_000), false, 'gün sınırı dolmadan sorulmaz');
+    assert.equal(ask(survey, NOW + 7 * 86_400_000), true);
+
+    const once = { ...survey, sampleRate: 100, frequency: { type: 'session' } };
+    assert.equal(ask(once), true);
+    session.add('pw');
+    assert.equal(ask(once), false, 'oturumda bir kez');
+    const always = { ...survey, sampleRate: 100, frequency: undefined };
+    assert.equal(ask(always, NOW, 0.999), true, 'sıklık yoksa her uygun kapatmada');
+  });
+
+  it('seçenek olayı ana paywall alanlarıyla gönderir; kapatma geri çağrısı anketten sonra bir kez gelir', () => {
+    random(0);
+    let closed = 0;
+    const { container, document, draw, events, id } = setup(blocks(), { onClose: () => closed++ }, { experimentId: 'e1', variant: 'a', placement: 'onboarding' });
+    draw();
+    close(container);
+    const panel = dialog(document)!;
+    assert.ok(panel, 'anket açılır');
+    assert.equal(closed, 0);
+    assert.equal(panel.getAttribute('aria-modal'), 'true');
+    assert.equal(panel.getAttribute('dir'), 'ltr');
+    const question = document.body.byClass('monaryo-paywall-survey__question')[0]!;
+    assert.equal(document.activeElement, question, 'odak soruya gelir');
+    assert.equal(panel.getAttribute('aria-labelledby'), question.getAttribute('id'));
+    assert.equal(question.textContent, 'Neden vazgeçtiniz?');
+    assert.deepEqual(options(document).map((b) => [b.tagName, b.textContent]), [
+      ['BUTTON', 'Fiyat yüksek'],
+      ['BUTTON', 'Sadece bakıyorum'],
+      ['BUTTON', 'Aradığım özellik yok'],
+    ]);
+    assert.equal(skip(document).textContent, 'Geç');
+
+    close(container);
+    assert.equal(events.filter((e) => e.type === 'paywall_close').length, 1, 'anket açıkken kapatma yok sayılır');
+
+    options(document)[0]!.click();
+    assert.equal(closed, 1);
+    assert.equal(dialog(document), undefined);
+    const response = events.at(-1)!;
+    assert.deepEqual(
+      [response.type, response.surveyOption, response.offeringId, response.paywallId, response.paywallVersion, response.experimentId, response.variant, response.placement, response.locale, response.exitOffer],
+      ['paywall_survey_response', 'too_expensive', 'promo', id, 4, 'e1', 'a', 'onboarding', 'tr', undefined],
+    );
+    options(document)[0]?.click();
+    assert.equal(closed, 1);
+  });
+
+  it('"Geç" ve Escape olay göndermeden kapatır; Tab anketin içinde döner', () => {
+    random(0);
+    for (const dismiss of ['skip', 'escape'] as const) {
+      let closed = 0;
+      const { container, document, draw, events } = setup(blocks(), { onClose: () => closed++ });
+      draw();
+      close(container);
+      const first = options(document)[0]!;
+      assert.equal(skip(document).keydown('Tab').defaultPrevented, true);
+      assert.equal(document.activeElement, first, 'son öğeden Tab ilk seçeneğe döner');
+      assert.equal(first.keydown('Tab', true).defaultPrevented, true);
+      assert.equal(document.activeElement, skip(document), 'ilk öğeden Shift+Tab son öğeye döner');
+      if (dismiss === 'skip') skip(document).click();
+      else assert.equal(first.keydown('Escape').defaultPrevented, true);
+      assert.equal(closed, 1);
+      assert.equal(dialog(document), undefined);
+      assert.deepEqual(events.map((e) => e.type), ['paywall_impression', 'paywall_close']);
+    }
+  });
+
+  it('çıkış teklifi önce gelir; anket o da kapatılınca ana paywall adına sorulur', () => {
+    random(0);
+    let closed = 0;
+    const { container, document, draw, events, id } = setup(blocks(), { onClose: () => closed++ }, { exitOffer });
+    draw();
+    close(container);
+    assert.equal(dialog(document), undefined, 'önce çıkış teklifi');
+    assert.deepEqual(container.byRole('radio').map((r) => r.getAttribute('data-package-id')), ['$monthly']);
+    close(container);
+    assert.equal(closed, 0);
+    options(document)[2]!.click();
+    assert.equal(closed, 1);
+    const response = events.at(-1)!;
+    assert.deepEqual([response.type, response.surveyOption, response.offeringId, response.paywallId, response.exitOffer], [
+      'paywall_survey_response',
+      'missing_feature',
+      'promo',
+      id,
+      undefined,
+    ]);
+  });
+
+  it('örneklemede çıkmayan ya da sıklık sınırındaki kapatmada anket sorulmaz', () => {
+    random(0.99);
+    let closed = 0;
+    const first = setup(blocks(), { onClose: () => closed++ });
+    first.draw();
+    close(first.container);
+    assert.equal(closed, 1);
+    assert.equal(dialog(first.document), undefined);
+
+    random(0);
+    const second = setup(blocks(), { onClose: () => closed++ });
+    stored.set(`monaryo.paywall.survey.${second.id}`, String(NOW - 86_400_000));
+    second.draw();
+    close(second.container);
+    assert.equal(closed, 2);
+    assert.equal(dialog(second.document), undefined);
+  });
+
+  it('sağdan sola dilde aynalanır, "Geç" SDK metnindendir; destroy anketi geri çağrısız kaldırır', () => {
+    random(0);
+    let closed = 0;
+    const { container, document, offering } = setup(blocks(), { onClose: () => closed++ });
+    const handle = renderPaywall(container as unknown as HTMLElement, offering, { locale: 'ar', onClose: () => closed++ });
+    close(container);
+    const panel = dialog(document)!;
+    assert.equal(panel.getAttribute('dir'), 'rtl');
+    assert.equal(panel.getAttribute('lang'), 'ar');
+    assert.equal(skip(document).textContent, 'تخطٍّ');
+    handle.destroy();
+    assert.equal(dialog(document), undefined);
+    assert.equal(container.byClass('monaryo-paywall').length, 0);
+    assert.equal(closed, 0);
   });
 });

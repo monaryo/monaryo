@@ -1,5 +1,6 @@
 package com.monaryo
 
+import androidx.compose.ui.unit.LayoutDirection
 import com.monaryo.internal.CountdownState
 import com.monaryo.internal.Iso8601
 import com.monaryo.internal.JsonParser
@@ -9,6 +10,7 @@ import com.monaryo.internal.PaywallParser
 import com.monaryo.internal.PaywallRenderModel
 import com.monaryo.internal.PaywallSdkStrings
 import com.monaryo.internal.PaywallStateStore
+import com.monaryo.internal.PaywallSurveyModel
 import com.monaryo.internal.PaywallVariables
 import com.monaryo.internal.ProductMatcher
 import com.monaryo.internal.countdown
@@ -24,7 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
-/** Geri sayım, video, karusel, sekmeler, koşullu görünürlük, özel değişkenler ve çıkış teklifi (contracts/paywall-v1.json). */
+/** Geri sayım, video, karusel, sekmeler, koşullu görünürlük, özel değişkenler, çıkış teklifi ve anketi (contracts/paywall-v1.json). */
 class PaywallBlocksTest {
 
     private val env = TestEnv(now = Iso8601.parse("2026-06-01T12:00:00Z")!!.time)
@@ -242,7 +244,7 @@ class PaywallBlocksTest {
         // Her okuma yeni bir örnekle: uygulama yeniden açılmış gibi yalnız saklanan değere dayanır.
         fun read(at: Long): CountdownState {
             env.now = at
-            return PaywallStateStore(env.store) { env.now }.readCountdown(component, "p1")
+            return PaywallStateStore(env.store, { env.now }).readCountdown(component, "p1")
         }
         assertEquals("02:00:00", clock(read(start)))
         assertEquals("01:59:00", clock(read(start + 60_000)))
@@ -354,5 +356,146 @@ class PaywallBlocksTest {
         // Saklanan kuyruktan geri okunur; alanı olmayan eski kayıt da çözülür.
         assertEquals(impression, PaywallEvent.fromJson(json))
         assertEquals(close, PaywallEvent.fromJson(close.toJson()))
+    }
+
+    // --- çıkış anketi (1.5.0) ---
+
+    private fun survey(edit: JSONObject.() -> Unit): JSONObject = blocks { it.getJSONObject("exitSurvey").edit() }
+
+    @Test
+    fun `cikis anketi sozlesme orneginden cozulur, metinler dile gore secilir`() {
+        val paywall = offering().paywall!!
+        val survey = paywall.requireDocument().exitSurvey!!
+        assertEquals("surveyQuestion", survey.questionKey)
+        assertEquals(listOf("too_expensive", "just_looking", "missing_feature"), survey.options.map { it.id })
+        assertEquals(50, survey.sampleRate)
+        assertEquals(7, (survey.frequency as PaywallExitOfferFrequency.Days).days)
+
+        val turkish = PaywallSurveyModel.create(offering(), listOf(tr))!!
+        assertEquals("Neden vazgeçtiniz?", turkish.question)
+        assertEquals("too_expensive" to "Fiyat yüksek", turkish.options.first())
+        assertEquals("Geç", turkish.skip)
+        assertEquals(LayoutDirection.Ltr, turkish.layoutDirection)
+        val arabic = PaywallSurveyModel.create(offering(), listOf(Locale("ar")))!!
+        assertEquals("لماذا تغادر؟", arabic.question)
+        assertEquals("تخطٍّ", arabic.skip)
+        assertEquals(LayoutDirection.Rtl, arabic.layoutDirection)
+        // Belgede olmayan dil defaultLocale'e düşer; "Geç" paywall'un seçilen diliyle aynı dildedir.
+        val german = PaywallSurveyModel.create(offering(), listOf(Locale.GERMANY))!!
+        assertEquals("Neden vazgeçtiniz?", german.question)
+        assertEquals("Geç", german.skip)
+        assertEquals("Überspringen", PaywallSdkStrings.forLanguage("de").surveySkip)
+        assertEquals("דילוג", PaywallSdkStrings.forLanguage("he").surveySkip)
+    }
+
+    @Test
+    fun `varsayilanlar uygulanir, bozuk anket paywall'u bozmadan yok sayilir`() {
+        val defaults = offering(response(survey { remove("sampleRate"); remove("frequency") })).paywall!!.requireDocument().exitSurvey!!
+        assertEquals(100, defaults.sampleRate)
+        assertNull(defaults.frequency)
+
+        val invalid = listOf<JSONObject.() -> Unit>(
+            { remove("questionKey") },
+            { put("options", JSONArray(listOf(JSONObject().put("id", "tek").put("labelKey", "surveyJustLooking")))) },
+            { getJSONArray("options").getJSONObject(1).put("id", "too_expensive") },
+            { getJSONArray("options").getJSONObject(0).put("id", "Buyuk-Harf") },
+            { put("frequency", JSONObject().put("type", "always")) },
+            { put("frequency", JSONObject().put("type", "days").put("days", 0)) },
+        )
+        for (edit in invalid) {
+            val document = offering(response(survey(edit))).paywall!!.requireDocument()
+            assertNull(document.exitSurvey)
+            assertEquals(13, document.components.size)
+        }
+        assertNull(PaywallSurveyModel.create(offering(response(blocks { it.remove("exitSurvey") })), listOf(tr)))
+    }
+
+    @Test
+    fun `anket gun siniri, oturum siniri ve orneklemeyle sorulur`() {
+        val survey = offering().paywall!!.requireDocument().exitSurvey!!
+        val day = 24 * 60 * 60 * 1000L
+        var roll = 49
+        val state = PaywallStateStore(env.store, { env.now }) { bound -> assertEquals(100, bound); roll }
+        assertTrue(state.claimExitSurvey(survey, "p1"))
+        assertEquals(env.now.toString(), env.store.getString("monaryo.paywall.survey.p1"))
+        env.now += 6 * day
+        assertFalse("7 gün dolmadan sorulmaz", PaywallStateStore(env.store, { env.now }) { 0 }.claimExitSurvey(survey, "p1"))
+        env.now += day
+        roll = 50
+        val restarted = PaywallStateStore(env.store, { env.now }) { roll }
+        assertFalse("örneklemeye girmeyen kapatma sınırı tüketmez", restarted.claimExitSurvey(survey, "p1"))
+        assertEquals((env.now - 7 * day).toString(), env.store.getString("monaryo.paywall.survey.p1"))
+        roll = 0
+        assertTrue(restarted.claimExitSurvey(survey, "p1"))
+        env.now += 30 * day
+        assertFalse("aynı oturumda ikinci kez sorulmaz", restarted.claimExitSurvey(survey, "p1"))
+        assertTrue("sınır paywall kimliğine göredir", restarted.claimExitSurvey(survey, "p2"))
+    }
+
+    @Test
+    fun `oturum siklikli anket bir kez, sikliksiz anket her kapatmada sorulur`() {
+        val session = offering(response(survey { put("frequency", JSONObject().put("type", "session")) })).paywall!!.requireDocument().exitSurvey!!
+        val always = offering(response(survey { remove("frequency"); remove("sampleRate") })).paywall!!.requireDocument().exitSurvey!!
+        val state = PaywallStateStore(env.store, { env.now }) { 99 }
+        assertFalse("yüzde 50 örneklemede 99 girmez", state.claimExitSurvey(session, "p1"))
+        val lucky = PaywallStateStore(env.store, { env.now }) { 0 }
+        assertTrue(lucky.claimExitSurvey(session, "p1"))
+        assertFalse(lucky.claimExitSurvey(session, "p1"))
+        assertTrue("yeni oturumda yeniden sorulur", PaywallStateStore(env.store, { env.now }) { 0 }.claimExitSurvey(session, "p1"))
+        repeat(3) { assertTrue(state.claimExitSurvey(always, "p9")) }
+        assertNull(env.store.getString("monaryo.paywall.survey.p9"))
+
+        val monaryo = env.create()
+        assertTrue(monaryo.claimExitSurvey(offering(response(survey { remove("frequency"); remove("sampleRate") }))))
+        assertFalse(monaryo.claimExitSurvey(offering(response(blocks { it.remove("exitSurvey") }))))
+    }
+
+    @Test
+    fun `anket yaniti ana paywall alanlariyla ve surveyOption ile gonderilir`() {
+        val offering = offering(
+            response(paywall = {
+                put("experimentId", "e1").put("variant", "b").put("placement", "onboarding")
+                put("exitOffer", exit("winback", sevenDays))
+            }),
+        )
+        val monaryo = env.create()
+        val event = monaryo.enqueuePaywallEvent(
+            PaywallEventType.PAYWALL_SURVEY_RESPONSE,
+            offering,
+            locale = "tr-TR",
+            surveyOption = "too_expensive",
+        )!!
+        val json = event.toJson()
+        assertEquals("paywall_survey_response", json.getString("type"))
+        assertEquals("too_expensive", json.getString("surveyOption"))
+        assertEquals("promo", json.getString("offeringId"))
+        assertEquals("p1", json.getString("paywallId"))
+        assertEquals(4, json.getInt("paywallVersion"))
+        assertEquals("e1", json.getString("experimentId"))
+        assertEquals("b", json.getString("variant"))
+        assertEquals("onboarding", json.getString("placement"))
+        assertEquals("tr-TR", json.getString("locale"))
+        assertFalse(json.has("exitOffer") || json.has("packageId"))
+        assertEquals(event, PaywallEvent.fromJson(json))
+        // Öteki türlerde surveyOption gönderilmez.
+        val close = monaryo.enqueuePaywallEvent(PaywallEventType.PAYWALL_CLOSE, offering, surveyOption = "too_expensive")!!
+        assertFalse(close.toJson().has("surveyOption"))
+        assertEquals(listOf("too_expensive", null), env.http.sentEvents().map { it.optString("surveyOption").ifEmpty { null } })
+    }
+
+    @Test
+    fun `trackPaywallEvent anket yanitinda gecerli surveyOption ister`() {
+        val monaryo = env.create()
+        for (option in listOf(null, "", "Fiyat")) {
+            try {
+                monaryo.trackPaywallEvent(PaywallEventType.PAYWALL_SURVEY_RESPONSE, offering(), surveyOption = option)
+                throw AssertionError("hata bekleniyordu: $option")
+            } catch (e: MonaryoException) {
+                assertEquals(MonaryoException.VALIDATION_FAILED, e.code)
+            }
+        }
+        assertTrue(env.http.sentEvents().isEmpty())
+        monaryo.trackPaywallEvent(PaywallEventType.PAYWALL_SURVEY_RESPONSE, offering(), locale = "en", surveyOption = "just_looking")
+        assertEquals("just_looking", env.http.sentEvents().single().getString("surveyOption"))
     }
 }

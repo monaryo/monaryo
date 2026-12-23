@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, ValueChanged, defaultTargetPlatform, internal, kIsWeb;
+    show visibleForTesting, TargetPlatform, ValueChanged, defaultTargetPlatform, internal, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart'
     show
@@ -20,6 +20,7 @@ import 'package:uuid/uuid.dart';
 import 'api_client.dart';
 import 'checkout/checkout_controller.dart';
 import 'checkout/checkout_page.dart';
+import 'checkout/in_app_browser.dart';
 import 'checkout/web_price.dart';
 import 'customer_center/customer_center_controller.dart';
 import 'customer_center/customer_center_flow.dart';
@@ -34,6 +35,7 @@ import 'models/customer_info.dart';
 import 'models/flow_document.dart';
 import 'models/json.dart';
 import 'models/offerings.dart';
+import 'models/store_messages.dart';
 import 'models/store_offer.dart';
 import 'models/subscriber_attributes.dart';
 import 'models/wallet.dart';
@@ -201,6 +203,12 @@ class Monaryo {
   static const MethodChannel _storeMessagesChannel = MethodChannel(
     'com.monaryo.flutter/store_messages',
   );
+  static const MethodChannel _refundChannel = MethodChannel(
+    'com.monaryo.flutter/refund',
+  );
+  static const MethodChannel _inAppMessagesChannel = MethodChannel(
+    'com.monaryo.flutter/in_app_messages',
+  );
 
   static Monaryo? _instance;
 
@@ -262,6 +270,110 @@ class Monaryo {
 
   static bool get _storeMessagesAvailable =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Mağazanın uygulama içi iletilerini gösterir (sözleşme 7.2, "Mağaza
+  /// iletileri").
+  ///
+  /// * Android: Google Play'in işlemsel uygulama içi iletilerini (ör. alınamayan
+  ///   ödeme) geçerli etkinlikte `BillingClient.showInAppMessages` ile açar.
+  ///   Kullanıcı ödeme yöntemini düzeltirse
+  ///   [InAppMessagesResult.subscriptionStatusUpdated] `true` döner ve SDK
+  ///   yapılandırılmışsa abone bilgisi arka planda yenilenir. Play aynı
+  ///   iletiyi günde en çok bir kez gösterir; ana ekran öne geldiğinde çağırın.
+  /// * iOS: [deferStoreMessages] ile bekletilen App Store iletilerini gösterir
+  ///   ([showStoreMessages] ile aynı).
+  /// * Web, masaüstü, Test Store ve Amazon derlemesinde bir şey yapmaz.
+  ///
+  /// Android'de etkin bir etkinlik yoksa `presentation_unavailable`, Play
+  /// Billing'e bağlanılamazsa ya da Play isteği reddederse `store_error`
+  /// fırlatır.
+  static Future<InAppMessagesResult> showInAppMessages() async {
+    if (kIsWeb) return const InAppMessagesResult();
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        return InAppMessagesResult(
+          storeMessagesShown: await showStoreMessages(),
+        );
+      case TargetPlatform.android:
+        break;
+      default:
+        return const InAppMessagesResult();
+    }
+    final Monaryo? sdk = _instance;
+    if (sdk != null && (sdk.useTestStore || sdk.usesAmazonAppstore)) {
+      return const InAppMessagesResult();
+    }
+    final Map<Object?, Object?>? raw;
+    try {
+      raw = await _inAppMessagesChannel.invokeMapMethod<Object?, Object?>(
+        'show',
+      );
+    } on MissingPluginException {
+      return const InAppMessagesResult();
+    } on PlatformException catch (e) {
+      throw MonaryoException(
+        code: e.code == MonaryoErrorCode.presentationUnavailable
+            ? MonaryoErrorCode.presentationUnavailable
+            : MonaryoErrorCode.storeError,
+        message: e.message ?? 'Google Play iletisi gösterilemedi.',
+      );
+    }
+    final Object? token = raw?['purchaseToken'];
+    final InAppMessagesResult result = InAppMessagesResult(
+      subscriptionStatusUpdated: raw?['subscriptionStatusUpdated'] == true,
+      purchaseToken: token is String && token.isNotEmpty ? token : null,
+    );
+    if (result.subscriptionStatusUpdated && sdk != null && !sdk._disposed) {
+      // Play aboneliğin durumunu değiştirdi; hak bilgisi sunucudan yenilenir.
+      unawaited(
+        sdk.syncPurchases().then<void>(
+          (_) {},
+          onError: (Object e) =>
+              sdk._log('Güncellenen abonelik eşitlenemedi', e),
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// Apple'ın uygulama içi iade isteği ekranını (StoreKit 2
+  /// `Transaction.beginRefundRequest`, iOS 15+) açar.
+  ///
+  /// İşlem [transactionId] (App Store işlem kimliği) verilirse onunla, yoksa
+  /// [productId] ürününün bu cihazdaki son işlemiyle bulunur. Ekran açılamazsa
+  /// (iOS dışı, iOS 15 öncesi, işlem bulunamadı, StoreKit hatası)
+  /// [RefundRequestStatus.unavailable] ya da [RefundRequestStatus.error] döner;
+  /// bu durumda iade `https://reportaproblem.apple.com/` adresinden istenebilir.
+  /// `MonaryoCustomerCenter` bu düşüşü kendisi yapar.
+  static Future<RefundRequestStatus> beginRefundRequest(
+    String productId, {
+    String? transactionId,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+      return RefundRequestStatus.unavailable;
+    }
+    try {
+      final String? status = await _refundChannel.invokeMethod<String>(
+        'beginRefundRequest',
+        <String, Object>{
+          'productId': productId,
+          'transactionId': ?transactionId,
+        },
+      );
+      return switch (status) {
+        'success' => RefundRequestStatus.success,
+        'userCancelled' => RefundRequestStatus.userCancelled,
+        _ => RefundRequestStatus.error,
+      };
+    } on MissingPluginException {
+      return RefundRequestStatus.unavailable;
+    } on PlatformException catch (e) {
+      MonaryoLog.warn('App Store iade ekranı açılamadı (${e.code})');
+      return e.code == 'unavailable'
+          ? RefundRequestStatus.unavailable
+          : RefundRequestStatus.error;
+    }
+  }
 
   /// SDK'yı yapılandırır ve [instance] olarak kaydeder.
   ///
@@ -893,7 +1005,16 @@ class Monaryo {
       MonaryoLog.info('Teklifler çevrimdışı önbellekten döndü (${e.code})');
       json = cached;
     }
-    final RawOfferings raw = RawOfferings.fromJson(json);
+    _webCheckoutInApp = WebCheckoutInApp.tryParse(json['webCheckout']);
+    return (await _buildOfferings(
+      RawOfferings.fromJson(json),
+    )).withWebCheckout(_webCheckoutInApp);
+  }
+
+  /// Son tekliflerdeki uygulamadan web ödemesi ayarı (sözleşme 3.11.7).
+  WebCheckoutInApp? _webCheckoutInApp;
+
+  Future<Offerings> _buildOfferings(RawOfferings raw) async {
     final String storeName = _storeName;
     if (useTestStore) return _testStoreOfferings(raw, storeName);
     if (usesWebCheckout) return _webOfferings(raw);
@@ -1204,13 +1325,16 @@ class Monaryo {
   /// uygulamalar da kullanabilir. [offering] üzerinde paywall yoksa olay
   /// gönderilmez. `purchaseStarted` için [packageId] zorunludur.
   /// [locale] verilmezse cihazın yerel ayarı kullanılır. Olay çıkış teklifi
-  /// ekranından geliyorsa [exitOffer] `true` verilir.
+  /// ekranından geliyorsa [exitOffer] `true` verilir. `paywallSurveyResponse`
+  /// için [surveyOption] (anket seçeneğinin kimliği) zorunludur; öteki
+  /// türlerde gönderilmez.
   Future<void> trackPaywallEvent(
     PaywallEventType type, {
     required Offering offering,
     String? packageId,
     String? locale,
     bool exitOffer = false,
+    String? surveyOption,
   }) async {
     _ensureActive();
     final OfferingPaywall? paywall = offering.paywall;
@@ -1221,6 +1345,14 @@ class Monaryo {
         code: MonaryoErrorCode.validationFailed,
         message: 'purchase_started olayında packageId zorunludur.',
         fields: <String, String>{'packageId': 'required'},
+      );
+    }
+    final bool surveyResponse = type == PaywallEventType.paywallSurveyResponse;
+    if (surveyResponse && (surveyOption == null || surveyOption.isEmpty)) {
+      throw const MonaryoException(
+        code: MonaryoErrorCode.validationFailed,
+        message: 'paywall_survey_response olayında surveyOption zorunludur.',
+        fields: <String, String>{'surveyOption': 'required'},
       );
     }
     final DateTime now = _clock().toUtc();
@@ -1259,7 +1391,9 @@ class Monaryo {
         // Yalnız sunucudan gelen yerleşim bildirilir: alanı tanımayan eski
         // sunucu olayı reddederdi.
         placement: paywall.placement,
-        exitOffer: exitOffer,
+        // Anket yanıtı ana paywall'undur; çıkış teklifi işareti taşımaz.
+        exitOffer: exitOffer && !surveyResponse,
+        surveyOption: surveyResponse ? surveyOption : null,
       ),
     );
   }
@@ -1500,7 +1634,9 @@ class Monaryo {
   /// ödeme 10 dakikada sonuçlanmazsa `payment_pending`, başarısızsa
   /// `store_error`, başka bir ödeme sürüyorsa `purchase_in_progress`; sunucudan
   /// `buyer_required`, `already_subscribed`, `return_url_not_allowed`,
-  /// `web_payments_not_configured`.
+  /// `web_payments_not_configured`. Kupon için [PurchaseOptions.couponCode]
+  /// verilir; uygulanamazsa oturum açılmaz ve sunucunun `coupon_…` kodu
+  /// fırlatılır.
   Future<CustomerInfo> purchase(
     Package package, {
     StoreOffer? offer,
@@ -2448,6 +2584,102 @@ class Monaryo {
   }
 
   // ---------------------------------------------------------------------------
+  // Uygulamadan web ödemesi (sözleşme 3.11.7)
+  // ---------------------------------------------------------------------------
+
+  /// iOS ve Android'de web ödemesi için açılan denetleyici; ilk kullanımda kurulur.
+  CheckoutController? _inAppCheckouts;
+
+  /// Testlerde gerçek tarayıcı yerine kullanılan tarayıcı.
+  @visibleForTesting
+  static InAppCheckoutBrowser? debugInAppBrowserOverride;
+
+  bool get _isMobileStore =>
+      !kIsWeb &&
+      !useTestStore &&
+      !usesWebCheckout &&
+      !usesAmazonAppstore &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  /// Mağaza ülkesi: App Store'da üç, Google Play'de iki harf; okunamazsa `null`.
+  Future<String?> _storeCountry() async {
+    try {
+      final String code = await InAppPurchasePlatform.instance.countryCode();
+      return code.trim().isEmpty ? null : code.trim().toUpperCase();
+    } on Object catch (e) {
+      _log('Mağaza ülkesi okunamadı', e);
+      return null;
+    }
+  }
+
+  /// Paketin bu cihazda uygulamadan web ödemesiyle satılabileceğini söyler
+  /// (sözleşme 3.11.7): paketin web ürünü var, konsolda uygulamadan web ödemesi
+  /// açık ve mağaza ülkesi seçilen ülkeler arasında. "Web ile satın al"
+  /// düğmesini yalnız `true` iken gösterin. Test Store'da, Amazon'da ve
+  /// masaüstü/web derlemesinde `false`.
+  Future<bool> isWebPurchaseAvailable(Package package) async {
+    if (package.webProduct == null || !_isMobileStore) return false;
+    if (_webCheckoutInApp == null) {
+      try {
+        await getOfferings();
+      } on MonaryoException catch (e) {
+        _log('Teklifler alınamadı', e);
+      }
+    }
+    return _webCheckoutInApp?.allows(await _storeCountry()) ?? false;
+  }
+
+  /// Paketi mağaza yerine ödeme sağlayıcınızın sayfasında satar (sözleşme
+  /// 3.11.7); mağaza komisyonu ödenmez.
+  ///
+  /// Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom
+  /// Tab); ödeme tamamlanınca güncel [CustomerInfo] döner. Kullanıcı ödemeden
+  /// kapatırsa `purchase_cancelled`. Mağaza kuralları ülkeye göre değişir;
+  /// hangi ülkelerde sunulacağını konsolda siz seçersiniz.
+  ///
+  /// [couponCode] konsolda tanımlı kupon kodudur (sözleşme 3.11.2); verilirse
+  /// [PurchaseOptions.couponCode] yerine geçer. Boşluklar kırpılır, boşsa
+  /// gönderilmez. Kupon uygulanamazsa oturum açılmaz ve sunucunun `coupon_…`
+  /// koduyla (ör. `coupon_provider_unsupported`) [MonaryoException] fırlatılır.
+  ///
+  /// Paketin web ürünü yoksa `store_not_available`; ayar kapalıysa ya da ülke
+  /// listede değilse sunucudan `web_checkout_not_allowed` /
+  /// `web_checkout_country_not_allowed` fırlatır.
+  Future<CustomerInfo> purchaseOnWeb(
+    Package package, {
+    PurchaseOptions options = const PurchaseOptions(),
+    String? couponCode,
+  }) {
+    if (couponCode != null) options = options.withCouponCode(couponCode);
+    // Web ve masaüstü derlemesinde satın alma zaten web ödemesidir.
+    final CheckoutController? web = _checkouts;
+    if (web != null) return web.purchase(package, options);
+    if (!_isMobileStore) {
+      return Future<CustomerInfo>.error(
+        const MonaryoException(
+          code: MonaryoErrorCode.storeNotAvailable,
+          message: 'Uygulamadan web ödemesi yalnız iOS ve Android mağaza '
+              'derlemesinde kullanılır.',
+        ),
+      );
+    }
+    final CheckoutController controller = _inAppCheckouts ??=
+        CheckoutController(
+          host: _CheckoutHost(this, isShared: false),
+          page: null,
+          settings: CheckoutSettings(
+            browser: debugInAppBrowserOverride ?? PlatformCheckoutBrowser(),
+            requestExtras: () async {
+              final String? country = await _storeCountry();
+              return <String, Object>{'storefrontCountry': ?country};
+            },
+          ),
+        );
+    return controller.purchase(package, options);
+  }
+
+  // ---------------------------------------------------------------------------
   // Web satın alması (sözleşme 3.16)
   // ---------------------------------------------------------------------------
 
@@ -3092,6 +3324,7 @@ class Monaryo {
     _disposed = true;
     if (identical(_instance, this)) _instance = null;
     _checkouts?.dispose();
+    _inAppCheckouts?.dispose();
     _amazonResumeListener?.dispose();
     _provisionalTimer?.cancel();
     await _transactionSubscription?.cancel();

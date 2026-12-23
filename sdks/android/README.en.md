@@ -18,7 +18,7 @@ Make sure the `google()` and `mavenCentral()` repositories are declared in `sett
 
 ```kotlin
 dependencies {
-    implementation("com.monaryo:monaryo-android:1.4.2")
+    implementation("com.monaryo:monaryo-android:1.5.0")
 }
 ```
 
@@ -116,6 +116,7 @@ fun PremiumScreen(offering: Offering, onClose: () -> Unit) {
 - Countdown, video, carousel and plan tabs (1.4.0): a duration timer starts on the first view, is stored on the device and never restarts after it ends; if the document asks for it, packages, purchases and events move to another offering. Muted video starts by itself; video with sound, disabled system animations and Data Saver wait for a tap. The carousel stops advancing by itself once the user touches it, and never does so while animations are disabled or TalkBack is on. Video uses the system `MediaPlayer`.
 - Visibility conditions (1.4.0): components can be hidden by trial, package, tab, platform (`android`), language, country (the one sent in the offerings request), countdown and custom variables. Unknown components are skipped and unknown conditions count as not met.
 - Exit offer (1.4.0): if one is set in the console, closing without a purchase (button or back) replaces the paywall in place with a second screen; `onDismiss` is called when that screen closes. The frequency limit is kept on the device and events of the second screen carry `exitOffer: true`. It is not shown after a purchase or a restore that unlocks an entitlement.
+- Exit survey (1.5.0): when the document has an `exitSurvey`, closing without a purchase (after the exit offer also closes without a purchase, if there is one) asks "why?" in a bottom sheet (`ModalBottomSheet`). Frequency (`session`: once since the app started; `days`: once per that many days on this device, stored by paywall id) and `sampleRate` (percentage of eligible closes, rolled on each close) are applied on the device. The chosen answer is sent as a `paywall_survey_response` event (`surveyOption` = the option id, with the main paywall's fields); "Skip", tapping outside or back sends nothing. `onDismiss` is called once after the survey closes. The question and options come from the document, "Skip" from the SDK's 30 languages; options are buttons, focus moves to the question, and the sheet mirrors in right-to-left languages. `presentPaywall` behaves the same.
 
 Provide the values of `{{custom.name}}` placeholders before showing the paywall; the document's default text is used for the others. Values are plain text (at most 200 characters), kept in memory only, never sent to the server, and cleared by `logOut()`:
 
@@ -400,6 +401,31 @@ Monaryo.shared.logOut()                        // generates a new anonymous iden
 
 `appUserId` must be 1–128 characters long and contain only `A-Z a-z 0-9 . _ : @ -`.
 
+### In-app web checkout (1.5.0)
+
+Sell a package through your own payment provider (Stripe, Paddle, iyzico) instead of the store and skip the store commission.
+In the console turn on **Web payments → Settings → In-app web checkout** and pick the countries (an empty list means every
+country).
+
+```kotlin
+if (Monaryo.shared.isWebPurchaseAvailable(pkg)) {
+    // Show the "Buy on the web" button
+    val info = Monaryo.shared.purchaseOnWeb(activity, pkg)
+    // With a coupon set up in the console (1.5.0): Monaryo.shared.purchaseOnWeb(activity, pkg, couponCode = "SUMMER25")
+}
+```
+
+- Coupon (`couponCode`, optional): whitespace is trimmed, case is kept, and an empty code is not sent. The provider applies the
+  discount. A coupon that cannot be applied fails before the payment page opens, as a `MonaryoException` with the server's code:
+  `coupon_invalid`, `coupon_expired`, `coupon_limit_reached`, `coupon_customer_limit`, `coupon_not_applicable`,
+  `coupon_currency_mismatch`, `coupon_amount_too_high`, `coupon_provider_unsupported` (iyzico subscriptions),
+  `coupon_duration_unsupported`, `coupon_trial_unsupported`, `coupon_provider_permission` (constants `MonaryoException.COUPON_…`).
+- The page opens inside the app (Safari view on iOS, Custom Tab on Android); once paid the up-to-date `CustomerInfo` is returned.
+- Closed without paying: `purchase_cancelled`; setting off: `web_checkout_not_allowed`; storefront country not selected:
+  `web_checkout_country_not_allowed`; the provider did not complete the payment: `checkout_failed`.
+- Store rules differ by country (for example the App Store allows external links in the US). Choosing where to offer it is your
+  responsibility.
+
 ### Web purchase link (redemption code)
 
 A buyer who pays through a purchase link without an identity sees a single-use code and a button that opens your app on the payment result
@@ -500,7 +526,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.**
 1. Add the optional artifact to the app module:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
+   implementation("com.monaryo:monaryo-android-amazon:1.5.0")
    ```
 2. Download `AppstoreAuthenticationKey.pem` (Amazon Developer Console > My Apps > app > Additional information > **View public key**) and put it in `app/src/main/assets/`. Without the file Amazon does not start purchases and logcat shows `DATA_AUTH_KEY_LOAD_FAILURE`.
 3. In the Monaryo console add the Amazon SKUs as products, link them to packages (the term SKU for subscriptions) and enter the shared key: `docs/amazon-appstore.md`.

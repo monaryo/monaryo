@@ -110,6 +110,8 @@ export function createFakeNative(): FakeNative {
     logIn: jest.fn(async (appUserId: string) => JSON.stringify({ customerInfo: JSON.parse(customerInfoJson({ appUserId })), created: true })),
     logOut: jest.fn(async () => customerInfoJson({ appUserId: '$anon:9d7a0c4e-0000-4000-8000-000000000000', entitlements: {} })),
     redeemWebPurchase: jest.fn(async (_codeOrUrl: string) => customerInfoJson()),
+    purchaseOnWeb: jest.fn(async (_offering: string, _pkg: string, _couponCode: string | null) => customerInfoJson()),
+    isWebPurchaseAvailable: jest.fn(async (_offering: string, _pkg: string) => false),
     getWallet: jest.fn(async () => JSON.stringify(walletFixture)),
     getWalletTransactions: jest.fn(async (_queryJson: string) => JSON.stringify({ transactions: [], verification: 'verified' })),
     spendCurrency: jest.fn(async (_requestJson: string) => JSON.stringify(walletOperationFixture)),

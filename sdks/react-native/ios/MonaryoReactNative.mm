@@ -252,6 +252,27 @@
   [_bridge redeemWebPurchaseWithCodeOrUrl:codeOrUrl resolve:resolve reject:reject];
 }
 
+- (void)purchaseOnWeb:(NSString *)offeringIdentifier
+    packageIdentifier:(NSString *)packageIdentifier
+           couponCode:(NSString *_Nullable)couponCode
+              resolve:(RCTPromiseResolveBlock)resolve
+               reject:(RCTPromiseRejectBlock)reject
+{
+  [_bridge purchaseOnWebWithOfferingIdentifier:offeringIdentifier
+                             packageIdentifier:packageIdentifier
+                                    couponCode:couponCode
+                                       resolve:resolve
+                                        reject:reject];
+}
+
+- (void)isWebPurchaseAvailable:(NSString *)offeringIdentifier
+             packageIdentifier:(NSString *)packageIdentifier
+                       resolve:(RCTPromiseResolveBlock)resolve
+                        reject:(RCTPromiseRejectBlock)reject
+{
+  [_bridge isWebPurchaseAvailableWithOfferingIdentifier:offeringIdentifier packageIdentifier:packageIdentifier resolve:resolve reject:reject];
+}
+
 - (void)getWallet:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
 {
   [_bridge getWalletWithResolve:resolve reject:reject];

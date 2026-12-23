@@ -4,6 +4,23 @@ MonaryoSwift'teki önemli değişiklikler bu dosyada tutulur.
 Biçim [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) kurallarını izler; sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) ile numaralandırılır.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Uygulamadan web ödemesi (sözleşme 3.11.7): `isWebPurchaseAvailable(package:)`, `purchaseOnWeb(package:)`. Paket mağaza yerine ödeme sağlayıcısının sayfasında, uygulama içinde
+  satılır; konsoldaki ayar ve ülke listesine uyulur. Yeni hata kodları: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Web kuponu (sözleşme 3.11.2): `purchaseOnWeb(package:couponCode:)`. Kod kırpılarak `POST /sdk/v1/checkouts` gövdesine
+  `couponCode` olarak eklenir, boşsa gönderilmez; eski `purchaseOnWeb(package:)` çağrısı aynen çalışır. Uygulanamayan kupon
+  ödeme sayfasını açmaz ve `MonaryoError` sunucunun `coupon_…` koduyla döner (`coupon_invalid`, `coupon_expired`…).
+- Paywall çıkış anketi (sözleşme 7.1): belgede `exitSurvey` varsa kullanıcı satın almadan kapatınca (çıkış teklifi varsa ondan
+  sonra) "neden?" sorusu alt sayfa olarak sorulur. `frequency` (`session` / `days`) ve `sampleRate` cihazda uygulanır; seçilen
+  yanıt `paywall_survey_response` olayıyla (`surveyOption`) gönderilir, "Geç" olay üretmez. `onDismiss` anket kapanınca bir kez
+  çağrılır. "Geç" metni 30 dilde. `PaywallView` ve `PaywallViewController` için geçerlidir.
+- `PaywallEventType.surveyResponse` ve olay gövdesinde `surveyOption` alanı. Yanıt seçenek kimliği taşıması gerektiğinden
+  `trackPaywallEvent(.surveyResponse, …)` `validation_failed` döner.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

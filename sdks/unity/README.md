@@ -24,13 +24,13 @@ satın alma, hak açılması ve dinleyiciler Editor'den çıkmadan gerçek sunuc
 Package Manager > **Add package from git URL…**:
 
 ```
-https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2
+https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.5.0
 ```
 
 ya da `Packages/manifest.json`:
 
 ```json
-{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.4.2" } }
+{ "dependencies": { "com.monaryo.unity": "https://github.com/monaryo/monaryo.git?path=/sdks/unity#v1.5.0" } }
 ```
 
 Ardından Player Settings'te **iOS > Target minimum iOS Version ≥ 15.0** ve **Android > Minimum API Level ≥ 24**
@@ -141,6 +141,28 @@ Paket yalnız `GetOfferingsAsync()` sonucundan gelir; yerel taraf paketi kendi l
 ürün kimliği ya da fiyat kabul edilmez. Apple'da `Transaction.finish()` yalnız Monaryo `200` döndükten sonra çağrılır.
 Örnek bir paywall `Samples~/Paywall` altındadır (Package Manager > Samples > Import).
 
+## Uygulamadan web ödemesi (1.5.0)
+
+Paketi mağaza yerine kendi ödeme sağlayıcınızda (Stripe, Paddle, iyzico) satarak mağaza komisyonunu ödemezsiniz. Konsolda
+**Web ödemeleri → Ayarlar → Uygulamadan web ödemesi**'ni açın ve sunulacak ülkeleri seçin (boş liste: her ülke).
+
+```csharp
+if (await Monaryo.IsWebPurchaseAvailableAsync(package))
+{
+    // "Web ile satın al" düğmesini gösterin
+    var info = await Monaryo.PurchaseOnWebAsync(package);
+    // Kuponla (1.5.0): await Monaryo.PurchaseOnWebAsync(package, "YAZ25");
+}
+```
+
+- `couponCode` (1.5.0) isteğe bağlıdır: konsolda tanımlı kupon kodu; boşluklar kırpılır, boşsa gönderilmez. Uygulanamayan kupon ödeme sayfasını
+  açmaz ve `coupon_…` kodlu `MonaryoException` döner (ör. `MonaryoErrorCode.CouponInvalid`, `CouponExpired`, `CouponNotApplicable`).
+- Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner.
+- Ödemeden kapatılırsa `purchase_cancelled`; ayar kapalıysa `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse
+  `web_checkout_country_not_allowed`; sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+- Mağaza kuralları ülkeye göre değişir (ör. ABD'de App Store dış bağlantıya izin verir). Hangi ülkelerde sunacağınız sizin
+  sorumluluğunuzdadır.
+
 ## Web satın alma bağlantısı (kullanma kodu)
 
 Satın alma bağlantısından kimliksiz ödeyen alıcı, ödeme sonuç sayfasında tek kullanımlık bir kod ve uygulamanızı açan bir düğme görür.
@@ -223,7 +245,9 @@ await Monaryo.PresentCustomerCenterAsync(new CustomerCenterOptions { SupportEmai
   `Error` sonucu döndürür. Bu ortamlarda paywall'u Unity arayüzüyle çizin (`Samples~/Paywall`).
 
 Geri sayım, video, karusel, plan sekmeleri, koşullu görünürlük ve çıkış teklifi (1.4.0) konsolda ayarlanır; uygulamada kod gerekmez.
-Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini
+Çıkış teklifi gösterilirse sonuç ikinci ekran kapanınca döner. Çıkış anketi (1.5.0) de konsolda ayarlanır: belgede `exitSurvey` varsa
+iOS ve Android'deki yerel paywall satın almadan kapatılınca "neden?" sorusunu alt sayfa olarak sorar ve `paywall_survey_response` olayını
+gönderir; sonuç anket kapanınca bir kez döner. Metinlerde `{{custom.ad}}` kullanıyorsanız değerlerini
 paywall'u göstermeden önce verin; verilmeyende belgenin varsayılan metni yazılır. Değerler düz metindir (en çok 200 karakter),
 yalnız bellekte tutulur, sunucuya gönderilmez ve `LogOutAsync` ile silinir:
 
@@ -515,6 +539,8 @@ olayından sonra ilettiği için bazı tarayıcılar pencereyi engelleyebilir. O
   ikinci oturum açılmaz. `LogOutAsync` bu kaydı siler.
 - **Alıcı bilgisi (iyzico):** `PurchaseOptions.Buyer` yalnız sağlayıcıya iletilir, cihazda ve Monaryo'da saklanmaz. Eksikse
   `buyer_required` hatasının `Fields` alanı eksikleri sayar.
+- **Kupon (1.5.0):** `new PurchaseOptions { CouponCode = "YAZ25" }` kodu ödeme oturumu isteğine ekler (kırpılır, boşsa gönderilmez); uygulanamayan
+  kupon oturum açmaz ve `coupon_…` kodlu hata verir.
 - **Mağaza kuralı:** iOS ve Android uygulamalarında dijital ürünler mağazanın satın almasıyla satılmalıdır; Mac App Store'a
   gönderilen derlemeler de bu kurala tabidir. SDK iOS ve Android oyuncularında web ödemesini hiçbir ayarla başlatmaz.
 - **Abonelik yönetimi:** web aboneliğinin iptal ve kart güncelleme adresini **sunucunuz** açar

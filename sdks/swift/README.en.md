@@ -7,7 +7,7 @@ The iOS and macOS SDK for Monaryo subscriptions and in-app purchases. It is buil
 - Platforms: iOS 15+, macOS 12+
 - Swift 6.0+ (Xcode 16+)
 - Contract: `contracts/sdk-v1.md`
-- Version: 1.4.2 (changes and migration notes: [CHANGELOG.en.md](CHANGELOG.en.md)).
+- Version: 1.5.0 (changes and migration notes: [CHANGELOG.en.md](CHANGELOG.en.md)).
 
 ## Installation (Swift Package Manager)
 
@@ -20,7 +20,7 @@ The iOS and macOS SDK for Monaryo subscriptions and in-app purchases. It is buil
 
 ```swift
 dependencies: [
-    .package(url: "<address of the MonaryoSwift repository>", from: "1.4.2"),
+    .package(url: "<address of the MonaryoSwift repository>", from: "1.5.0"),
 ],
 targets: [
     .target(
@@ -155,6 +155,7 @@ present(controller, animated: true)
 - Countdown, video, carousel and plan tabs (1.4.0): a duration timer starts on the first view, is stored on the device and never restarts after it ends; if the document asks for it, packages, purchases and events move to another offering. Muted video starts by itself; video with sound, Reduce Motion and Low Data Mode wait for a tap, and the cover stays if the video cannot be played. The carousel stops advancing by itself once the user touches it, and never does so while Reduce Motion or VoiceOver is on.
 - Visibility conditions (1.4.0): components can be hidden by trial, package, tab, platform (`ios`, `macos`), language, country (the one sent in the offerings request), countdown and custom variables. Unknown components are skipped and unknown conditions count as not met.
 - Exit offer (1.4.0): if one is set in the console, leaving without a purchase through the close button replaces the paywall in place with a second screen; `onDismiss` is called when that screen closes. The frequency limit is kept on the device and events of the second screen carry `exitOffer: true`. It is not shown after a purchase, after a restore that unlocks an entitlement, or when the sheet is dismissed by swiping down.
+- Exit survey (1.5.0): when the document has an `exitSurvey`, leaving without a purchase opens a "why?" question in a sheet; if there is an exit offer it comes first and the survey is asked only when that also closes without a purchase. Frequency (`session` / `days`) and `sampleRate` are applied on the device. The chosen answer is sent as a `paywall_survey_response` event (`surveyOption`); "Skip" sends nothing; `onDismiss` is called once after the survey closes. The question and options come from the document strings, "Skip" from the SDK's 30 languages; options are buttons for VoiceOver, focus moves to the question, and the layout mirrors in right-to-left languages.
 - Events: `paywall_impression` is sent when the paywall appears, `paywall_close` when it is closed without a purchase and `purchase_started` when the CTA is tapped, all through `POST /sdk/v1/events`. Without a network, events are queued on the device (at most 100; when the queue is full the oldest is dropped) and sent again with the same ID when the network returns.
 - `offerings()` adds the device region (`country`) and the app version (`appVersion`) to the request; the experiment assignment is based on them (`offerings.experiment`). The last successful response is stored together with the paywall document; without a network, offerings and the paywall come from the cache.
 
@@ -241,6 +242,29 @@ print(result.created) // Was a new subscriber created with this ID?
 // Log out: a new anonymous identity is generated
 try await Monaryo.shared.logOut()
 ```
+
+### In-app web checkout (1.5.0)
+
+Sell a package through your own payment provider (Stripe, Paddle, iyzico) instead of the store and skip the store commission.
+In the console turn on **Web payments → Settings → In-app web checkout** and pick the countries (an empty list means every
+country).
+
+```swift
+if await Monaryo.shared.isWebPurchaseAvailable(package: package) {
+    // Show the "Buy on the web" button
+    let info = try await Monaryo.shared.purchaseOnWeb(package: package)
+    // With a coupon: try await Monaryo.shared.purchaseOnWeb(package: package, couponCode: "SUMMER25")
+}
+```
+
+- The page opens inside the app (Safari view on iOS, Custom Tab on Android); once paid the up-to-date `CustomerInfo` is returned.
+- Closed without paying: `purchase_cancelled`; setting off: `web_checkout_not_allowed`; storefront country not selected:
+  `web_checkout_country_not_allowed`; the provider did not complete the payment: `checkout_failed`.
+- Coupon (1.5.0): `couponCode` passes a code defined in the console to the provider; whitespace is trimmed and case is kept. A coupon
+  that cannot be applied opens no payment page and throws with a `coupon_…` code (`coupon_invalid`, `coupon_expired`,
+  `coupon_not_applicable`…).
+- Store rules differ by country (for example the App Store allows external links in the US). Choosing where to offer it is your
+  responsibility.
 
 ### Web purchase link (redemption code)
 

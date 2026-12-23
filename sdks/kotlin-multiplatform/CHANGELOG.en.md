@@ -4,6 +4,21 @@ Notable changes to the `com.monaryo:monaryo-kmp` package are recorded in this fi
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(pkg)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Coupons in web checkout (1.5.0, contract 3.11.2): `purchaseOnWeb(pkg, couponCode = "SUMMER25")`; passed to the Kotlin SDK on
+  Android and to MonaryoSwift through the bridge on iOS. The code is trimmed and omitted when empty. Coupon errors come back as
+  `MonaryoErrorCode.COUPON_…` (`coupon_invalid`, `coupon_expired`, `coupon_provider_unsupported`, etc.; previously an unknown code
+  became `unknown_error`).
+- Exit survey (1.5.0): on Android the native paywall opened with `presentPaywall` (Kotlin SDK) asks "why?" on close without a
+  purchase when the document has an `exitSurvey`, and sends the answer as a `paywall_survey_response` event; no extra code needed.
+  On iOS the paywall is drawn by MonaryoSwift 1.5.0, which asks the survey with the same rules.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

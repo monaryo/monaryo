@@ -262,6 +262,11 @@ export interface PurchaseOptions {
   /** Ödeme sayfasının dili. Varsayılan: tarayıcı dili. */
   locale?: string;
   buyer?: CheckoutBuyer;
+  /**
+   * Konsolda tanımlı kupon kodu (1.5.0, sözleşme 3.11.2). Boşluklar kırpılır, büyük harfe çevrilmez; boşsa gönderilmez.
+   * Uygulanamayan kupon oturum açmaz ve `coupon_…` kodlu `MonaryoError` (ör. `coupon_invalid`, `coupon_expired`) fırlatılır.
+   */
+  couponCode?: string;
   /** İptal edilince bekleme biter, ödeme penceresi kapanır ve `purchase_cancelled` fırlatılır. */
   signal?: AbortSignal;
 }
@@ -569,6 +574,26 @@ export interface PaywallDocument {
   components: PaywallComponent[];
   /** Özel değişkenler: ad → varsayılan metnin anahtarı. Metinlerde `{{custom.ad}}` olarak kullanılır. */
   variables?: Record<string, { defaultKey: string }>;
+  /** Satın almadan kapatınca sorulan "neden?" sorusu (1.5.0). Yoksa alan bulunmaz. */
+  exitSurvey?: PaywallExitSurvey;
+}
+
+/** Çıkış anketinin bir seçeneği. */
+export interface PaywallExitSurveyOption {
+  /** Belgede tekil; olayda `surveyOption` olarak gönderilir (`^[a-z][a-z0-9_]{0,31}$`). */
+  id: string;
+  labelKey: string;
+}
+
+/** Çıkış anketi (sözleşme 7.1, 1.5.0). */
+export interface PaywallExitSurvey {
+  questionKey: string;
+  /** 2–6 seçenek. */
+  options: PaywallExitSurveyOption[];
+  /** Uygun kapatmaların yüzde kaçında sorulacağı (1–100); belgede yoksa 100. */
+  sampleRate: number;
+  /** Gösterim sıklığı; yoksa her uygun kapatmada sorulur. */
+  frequency?: PaywallExitOfferFrequency;
 }
 
 /** `setPaywallVariables` değerleri; sayı metne çevrilir. */
@@ -578,7 +603,7 @@ export type PaywallVariables = Readonly<Record<string, string | number>>;
 // Paywall olayları (sözleşme 3.6)
 // ---------------------------------------------------------------------------
 
-export type PaywallEventType = 'paywall_impression' | 'paywall_close' | 'purchase_started';
+export type PaywallEventType = 'paywall_impression' | 'paywall_close' | 'purchase_started' | 'paywall_survey_response';
 
 /** `trackPaywallEvent` girdisi. `id`, `appUserId` ve (verilmezse) `occurredAt` SDK tarafından doldurulur. */
 export interface PaywallEventInput {
@@ -595,6 +620,8 @@ export interface PaywallEventInput {
   placement?: string;
   /** Olay çıkış teklifi ekranından geliyorsa `true`. */
   exitOffer?: boolean;
+  /** `paywall_survey_response` için zorunlu, öteki türlerde gönderilmez: seçilen `exitSurvey.options[].id` (1.5.0). */
+  surveyOption?: string;
   /** Varsayılan: şimdi. */
   occurredAt?: Date | string;
 }
@@ -615,6 +642,7 @@ export interface PaywallEvent {
   locale?: string;
   placement?: string;
   exitOffer?: boolean;
+  surveyOption?: string;
 }
 
 // ---------------------------------------------------------------------------

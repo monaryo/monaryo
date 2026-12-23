@@ -16,6 +16,7 @@
     "errorMessage": "Vérifiez votre connexion et réessayez.",
     "retry": "Réessayer",
     "close": "Fermer",
+    "surveySkip": "Passer",
     "ok": "OK",
     "statusActive": "Actif",
     "statusGracePeriod": "Problème de paiement (délai de grâce)",

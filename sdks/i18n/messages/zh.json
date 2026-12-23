@@ -16,6 +16,7 @@
     "errorMessage": "请检查网络连接后重试。",
     "retry": "重试",
     "close": "关闭",
+    "surveySkip": "跳过",
     "ok": "好",
     "statusActive": "有效",
     "statusGracePeriod": "付款问题（宽限期）",

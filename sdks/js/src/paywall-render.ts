@@ -7,19 +7,38 @@ import {
   canShowExitOffer,
   formatCountdown,
   markExitOfferShown,
+  markExitSurveyShown,
   readCountdown,
+  sanitizePaywallVariables,
+  shouldShowExitSurvey,
   type CountdownState,
   type PaywallStateStore,
 } from './paywall-blocks.js';
 import {
   buildFullPaywallModel,
+  fillPaywallPlaceholders,
+  resolvePaywallString,
   selectPaywallLocale,
   type PaywallColorScheme,
   type FullPaywallModel,
   type PaywallModelComponent,
   type PaywallPackagePrice,
 } from './paywall-model.js';
-import type { CustomerInfo, Offering, Offerings, Package, PaywallEventInput, PaywallEventType, PaywallFeatureIcon, PaywallVariables, PurchaseOptions, PurchaseResult } from './types.js';
+import type {
+  CustomerInfo,
+  Offering,
+  Offerings,
+  Package,
+  PaywallEventInput,
+  PaywallEventType,
+  PaywallExitSurvey,
+  PaywallFeatureIcon,
+  PaywallVariables,
+  PurchaseOptions,
+  PurchaseResult,
+} from './types.js';
+import { createOverlay } from './overlay.js';
+import { paywallSdkStrings } from './paywall-sdk-strings.js';
 import { createDefaultStorage, type LocalStorageAdapter, type MemoryStorage } from './storage.js';
 import { webPaywallPrices } from './web-product.js';
 
@@ -68,7 +87,8 @@ export interface RenderPaywallOptions {
   onRestore?: () => void;
   /**
    * Kapatma düğmesine ya da Escape'e basılınca çağrılır. Verilmezse paywall kendini kaldırır. Çıkış teklifi
-   * gösterilecekse paywall yerinde onunla değişir ve bu geri çağrı çıkış teklifi kapatılınca çağrılır.
+   * gösterilecekse paywall yerinde onunla değişir ve bu geri çağrı çıkış teklifi kapatılınca çağrılır. Belgede
+   * çıkış anketi (`exitSurvey`) varsa ve sırası geldiyse geri çağrı anket kapanınca bir kez çağrılır.
    */
   onClose?: () => void;
   /** Olaylar `monaryo` istemcisi verildiyse gönderilir; `false` ise hiç gönderilmez. Varsayılan `true`. */
@@ -184,6 +204,17 @@ const STYLES = `
 .monaryo-paywall__link{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 `;
 
+// Çıkış anketi paywall'un dışında, sayfanın üstündeki katmanda çizilir; stilleri ayrıdır.
+const SURVEY_STYLES = `
+.monaryo-paywall-survey{box-sizing:border-box;width:100%;max-width:560px;display:flex;flex-direction:column;gap:12px;padding:20px 20px max(20px,env(safe-area-inset-bottom));background:var(--monaryo-background);color:var(--monaryo-text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.4;border-radius:var(--monaryo-radius) var(--monaryo-radius) 0 0;overflow-wrap:anywhere;text-align:start}
+.monaryo-paywall-survey *,.monaryo-paywall-survey *::before,.monaryo-paywall-survey *::after{box-sizing:inherit}
+.monaryo-paywall-survey__question{margin:0 0 4px;font-size:1.25rem;line-height:1.25;font-weight:700;outline:none}
+.monaryo-paywall-survey__options{display:flex;flex-direction:column;gap:8px}
+.monaryo-paywall-survey__option{width:100%;min-height:3rem;padding:12px 14px;border:2px solid var(--monaryo-border);border-radius:var(--monaryo-radius);background:var(--monaryo-surface);color:var(--monaryo-text);font:inherit;font-weight:600;text-align:start;cursor:pointer}
+.monaryo-paywall-survey__skip{align-self:center;min-height:2.75rem;padding:8px 16px;border:0;background:none;color:var(--monaryo-secondary-text);font:inherit;font-weight:600;cursor:pointer}
+.monaryo-paywall-survey__option:focus-visible,.monaryo-paywall-survey__skip:focus-visible{outline:3px solid var(--monaryo-accent);outline-offset:2px}
+`;
+
 let instanceCounter = 0;
 
 export function isHttpsUrl(value: string): boolean {
@@ -212,6 +243,7 @@ export interface ViewLike {
 // Sayaç başlangıcı ve çıkış teklifi sıklığı tarayıcıda saklanır; oturum sınırı sayfa açık kaldıkça geçerlidir.
 let stateStore: PaywallStateStore | null = null;
 const exitOffersThisSession = new Set<string>();
+const exitSurveysThisSession = new Set<string>();
 
 function browserState(): PaywallStateStore {
   if (stateStore) return stateStore;
@@ -228,6 +260,23 @@ interface Presentation {
   isExitOffer: boolean;
   /** Kapatma yerine çıkış teklifine geçildiyse `true` döner. */
   showExitOffer: () => boolean;
+  /** Çıkış anketi açıldıysa `true` döner; `finish` anket kapanınca bir kez çağrılır. */
+  showExitSurvey: (finish: () => void) => boolean;
+  /** Anket açıkken kapatma yok sayılır. */
+  isSurveyOpen: () => boolean;
+}
+
+/** `drawPaywall` sonucu: çıkış anketi ana paywall'un olay alanlarını, görünümünü ve metinlerini buradan alır. */
+interface DrawnPaywall extends PaywallHandle {
+  eventInput(type: PaywallEventType): PaywallEventInput;
+  readonly model: FullPaywallModel;
+  /** Belgenin metni, özel değişkenleri doldurulmuş. */
+  text(key: string): string;
+}
+
+/** Açık anket; `dismiss` geri çağrı olmadan kaldırır. */
+interface OpenSurvey {
+  dismiss(): void;
 }
 
 export function preferredLanguages(view: ViewLike | null): string[] {
@@ -247,12 +296,28 @@ export function preferredLanguages(view: ViewLike | null): string[] {
  *   yoksa `paywall_no_packages`.
  */
 export function renderPaywall(container: HTMLElement, offering: Offering, options: RenderPaywallOptions = {}): PaywallHandle {
+  let survey: OpenSurvey | null = null;
+  // Anket ana paywall'undur: çıkış teklifinden sonra sorulsa da olayı ve metinleri ana belgeden gelir.
+  const showExitSurvey = (finish: () => void): boolean => {
+    const definition = offering.paywall?.document?.exitSurvey;
+    const host = container.ownerDocument?.body;
+    const paywallId = offering.paywall!.id;
+    if (!definition || !host || survey) return false;
+    if (!shouldShowExitSurvey(definition, paywallId, exitSurveysThisSession, browserState(), Date.now(), Math.random)) return false;
+    markExitSurveyShown(paywallId, exitSurveysThisSession, browserState(), Date.now());
+    survey = openExitSurvey(host, definition, main, options, () => {
+      survey = null;
+      finish();
+    });
+    return true;
+  };
+  const isSurveyOpen = () => survey !== null;
   const showExitOffer = (): boolean => {
     const exit = offering.paywall?.exitOffer;
     if (!exit || !canShowExitOffer(exit.frequency, offering.paywall!.id, exitOffersThisSession, browserState(), Date.now())) return false;
     const previous = current;
     try {
-      current = drawPaywall(container, exit.offering, options, { isExitOffer: true, showExitOffer: () => false });
+      current = drawPaywall(container, exit.offering, options, { isExitOffer: true, showExitOffer: () => false, showExitSurvey, isSurveyOpen });
     } catch (error) {
       // İkinci ekran çizilemiyorsa (ör. paket kalmadı) kullanıcı bekletilmeden kapatılır.
       log.error('Monaryo: çıkış teklifi çizilemedi', error);
@@ -262,9 +327,14 @@ export function renderPaywall(container: HTMLElement, offering: Offering, option
     previous.destroy();
     return true;
   };
-  let current = drawPaywall(container, offering, options, { isExitOffer: false, showExitOffer });
+  const main = drawPaywall(container, offering, options, { isExitOffer: false, showExitOffer, showExitSurvey, isSurveyOpen });
+  let current: DrawnPaywall = main;
   return {
-    destroy: () => current.destroy(),
+    destroy: () => {
+      survey?.dismiss();
+      survey = null;
+      current.destroy();
+    },
     selectPackage: (packageId) => current.selectPackage(packageId),
     get selectedPackageId() {
       return current.selectedPackageId;
@@ -275,7 +345,7 @@ export function renderPaywall(container: HTMLElement, offering: Offering, option
   };
 }
 
-function drawPaywall(container: HTMLElement, offering: Offering, options: RenderPaywallOptions, presentation: Presentation): PaywallHandle {
+function drawPaywall(container: HTMLElement, offering: Offering, options: RenderPaywallOptions, presentation: Presentation): DrawnPaywall {
   const paywall = offering?.paywall;
   if (!paywall) {
     throw new MonaryoError({ code: 'paywall_not_found', status: 0, message: `Monaryo: "${offering?.identifier ?? ''}" teklifinde paywall yok` });
@@ -358,8 +428,7 @@ function drawPaywall(container: HTMLElement, offering: Offering, options: Render
     return element;
   };
 
-  const sendEvent = (type: PaywallEventType) => {
-    if (options.sendEvents === false || !options.monaryo) return;
+  const eventInput = (type: PaywallEventType): PaywallEventInput => {
     const input: PaywallEventInput = {
       type,
       offeringId: shownOffering().identifier,
@@ -372,10 +441,9 @@ function drawPaywall(container: HTMLElement, offering: Offering, options: Render
     if (paywall.placement !== undefined) input.placement = paywall.placement;
     if (presentation.isExitOffer) input.exitOffer = true;
     if (type === 'purchase_started') input.packageId = model.selectedPackageId;
-    options.monaryo.trackPaywallEvent(input).catch((error: unknown) => {
-      log.error(`Monaryo: ${type} olayı kuyruğa alınamadı`, error);
-    });
+    return input;
   };
+  const sendEvent = (type: PaywallEventType) => trackEvent(options, eventInput(type));
 
   const root = el('div', 'monaryo-paywall');
   root.setAttribute('id', id);
@@ -433,12 +501,17 @@ function drawPaywall(container: HTMLElement, offering: Offering, options: Render
   };
   // Satın alan ya da alımını geri yükleyen kullanıcıya çıkış teklifi gösterilmez.
   let acquired = false;
-  const close = () => {
-    if (destroyed) return;
-    sendEvent('paywall_close');
-    if (!acquired && !busy && presentation.showExitOffer()) return;
+  const finishClose = () => {
     if (options.onClose) callSafely('onClose', options.onClose);
     else handle.destroy();
+  };
+  const close = () => {
+    if (destroyed || presentation.isSurveyOpen()) return;
+    sendEvent('paywall_close');
+    if (!acquired && !busy && presentation.showExitOffer()) return;
+    // Çıkış teklifi yoksa ya da o da satın alınmadan kapatıldıysa anket sorulur; kapatma geri çağrısı anketten sonra gelir.
+    if (!acquired && !busy && presentation.showExitSurvey(finishClose)) return;
+    finishClose();
   };
 
   if (model.closeButton) {
@@ -932,7 +1005,20 @@ function drawPaywall(container: HTMLElement, offering: Offering, options: Render
 
   container.appendChild(root);
 
-  const handle: PaywallHandle = {
+  const surveyVariables = (): Record<string, string> => {
+    const given = sanitizePaywallVariables({ ...options.monaryo?.paywallVariables, ...options.variables });
+    const values: Record<string, string> = {};
+    for (const [name, { defaultKey }] of Object.entries(document.variables ?? {})) {
+      values[name] = given[name] ?? resolvePaywallString(document, model.locale, defaultKey);
+    }
+    return values;
+  };
+  const handle: DrawnPaywall = {
+    eventInput,
+    get model() {
+      return model;
+    },
+    text: (key) => fillPaywallPlaceholders(resolvePaywallString(document, model.locale, key), {}, surveyVariables()),
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -974,6 +1060,95 @@ function drawPaywall(container: HTMLElement, offering: Offering, options: Render
   }
   sendEvent('paywall_impression');
   return handle;
+}
+
+function trackEvent(options: RenderPaywallOptions, input: PaywallEventInput): void {
+  if (options.sendEvents === false || !options.monaryo) return;
+  options.monaryo.trackPaywallEvent(input).catch((error: unknown) => {
+    log.error(`Monaryo: ${input.type} olayı kuyruğa alınamadı`, error);
+  });
+}
+
+/**
+ * Çıkış anketini (sözleşme 7.1, 1.5.0) sayfanın üstünde `role="dialog"` katmanında açar: odak soruya gelir, Tab katmanın
+ * içinde döner, Escape ve "Geç" olay göndermeden kapatır. Seçenek `paywall_survey_response` olayını ana paywall'un
+ * alanlarıyla gönderir. `done` anket kapanınca bir kez çağrılır.
+ */
+function openExitSurvey(host: HTMLElement, survey: PaywallExitSurvey, main: DrawnPaywall, options: RenderPaywallOptions, done: () => void): OpenSurvey {
+  const doc = host.ownerDocument;
+  const model = main.model;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] => {
+    const element = doc.createElement(tag);
+    element.setAttribute('class', className);
+    return element;
+  };
+  const overlay = createOverlay(host, 'monaryo-paywall-survey-layer');
+  const layout = { display: 'flex', 'align-items': 'flex-end', 'justify-content': 'center', background: 'rgba(0,0,0,0.5)' };
+  for (const [name, value] of Object.entries(layout)) overlay.element.style.setProperty(name, value);
+
+  const id = `monaryo-paywall-survey-${++instanceCounter}`;
+  const panel = el('div', 'monaryo-paywall-survey');
+  panel.setAttribute('id', id);
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', `${id}-question`);
+  panel.setAttribute('dir', model.dir);
+  panel.setAttribute('lang', model.locale);
+  panel.setAttribute('data-color-scheme', model.colorScheme);
+  for (const [name, value] of Object.entries(model.cssVariables)) panel.style.setProperty(name, value);
+  const style = doc.createElement('style');
+  style.textContent = SURVEY_STYLES;
+  panel.appendChild(style);
+
+  const question = el('h2', 'monaryo-paywall-survey__question');
+  question.setAttribute('id', `${id}-question`);
+  question.setAttribute('tabindex', '-1');
+  question.textContent = main.text(survey.questionKey);
+  panel.appendChild(question);
+
+  let closed = false;
+  const finish = (optionId: string | null) => {
+    if (closed) return;
+    closed = true;
+    overlay.close();
+    if (optionId !== null) trackEvent(options, { ...main.eventInput('paywall_survey_response'), surveyOption: optionId });
+    done();
+  };
+
+  const list = el('div', 'monaryo-paywall-survey__options');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-labelledby', `${id}-question`);
+  for (const option of survey.options) {
+    const button = el('button', 'monaryo-paywall-survey__option');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-survey-option', option.id);
+    button.textContent = main.text(option.labelKey);
+    button.addEventListener('click', () => finish(option.id));
+    list.appendChild(button);
+  }
+  panel.appendChild(list);
+
+  const skip = el('button', 'monaryo-paywall-survey__skip');
+  skip.setAttribute('type', 'button');
+  skip.textContent = paywallSdkStrings(model.locale).surveySkip;
+  skip.addEventListener('click', () => finish(null));
+  panel.appendChild(skip);
+
+  overlay.element.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    finish(null);
+  });
+  overlay.element.appendChild(panel);
+  overlay.open();
+  question.focus();
+  return {
+    dismiss() {
+      if (closed) return;
+      closed = true;
+      overlay.close();
+    },
+  };
 }
 
 /** Teklif okuyabilen istemci; `Monaryo` örneği bu arayüzü sağlar. */

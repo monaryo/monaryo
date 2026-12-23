@@ -568,6 +568,21 @@ namespace MonaryoSdk.Tests
         }
 
         [Test]
+        public async Task CouponCodeIsTrimmedOmittedWhenEmptyAndItsErrorIsCarried()
+        {
+            _server.CreateOverrides.Enqueue(CheckoutServer.Reject(422, "coupon_expired"));
+            var client = await Client();
+            var package = await MonthlyOf(client);
+            var error = Fails(() => client.PurchasePackageAsync(package, new PurchaseOptions { CouponCode = " yaz25 " }, default));
+            Assert.AreEqual(MonaryoErrorCode.CouponExpired, error.Code);
+            StringAssert.Contains("\"couponCode\":\"yaz25\"", _server.Creates.Last().Body);
+            Assert.IsNull(Record);
+
+            AssertError(MonaryoErrorCode.PaymentPending, "chk_1", () => client.PurchasePackageAsync(package, new PurchaseOptions { CouponCode = "   " }, default));
+            StringAssert.DoesNotContain("couponCode", _server.Creates.Last().Body);
+        }
+
+        [Test]
         public async Task ExpiredOrMissingSessionGetsANewKey()
         {
             var client = await Client();
@@ -1022,6 +1037,9 @@ namespace MonaryoSdk.Tests
                      {
                          "return_url_not_allowed", "buyer_required", "already_subscribed", "web_payments_not_configured", "checkout_not_found",
                          "checkout_in_progress", "checkout_rejected", "secret_key_only", "no_web_subscription",
+                         "coupon_invalid", "coupon_expired", "coupon_limit_reached", "coupon_customer_limit", "coupon_not_applicable",
+                         "coupon_currency_mismatch", "coupon_amount_too_high", "coupon_provider_unsupported", "coupon_duration_unsupported",
+                         "coupon_trial_unsupported", "coupon_provider_permission",
                      })
                 Assert.AreEqual(code, MonaryoErrorCode.Normalize(code, 422));
         }

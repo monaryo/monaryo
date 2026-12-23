@@ -16,6 +16,7 @@
     "errorMessage": "Check your connection and try again.",
     "retry": "Try again",
     "close": "Close",
+    "surveySkip": "Skip",
     "ok": "OK",
     "statusActive": "Active",
     "statusGracePeriod": "Payment issue (grace period)",

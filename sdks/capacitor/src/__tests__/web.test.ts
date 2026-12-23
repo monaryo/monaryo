@@ -414,6 +414,17 @@ describe('MonaryoWeb: web ödemesi (sözleşme 3.11)', () => {
     expect(creates()[0]?.body).toEqual({ appUserId: 'user_42', productId: 'premium_annual', presentedOfferingId: 'default', locale: 'tr', buyer: { email: 'ada@example.com' } });
   });
 
+  it('kupon kodunu kırpıp ödeme oturumu isteğine ekler (purchasePackage ve purchaseOnWeb)', async () => {
+    const { client, creates } = await configure({ status: 'completed' }, { openCheckoutUrl: () => undefined });
+    const pkg = (await client.getOfferings()).current!.annual!;
+    await client.purchasePackage(pkg, { web: { couponCode: ' yaz25 ' } });
+    expect(creates()[0]?.body).toMatchObject({ couponCode: 'yaz25' });
+    await client.purchaseOnWeb(pkg, 'KIS10');
+    expect(creates().at(-1)?.body).toMatchObject({ couponCode: 'KIS10' });
+    await client.purchaseOnWeb(pkg, '  ');
+    expect(creates().at(-1)?.body).not.toHaveProperty('couponCode');
+  });
+
   it('aynı sekmede gider; dönüşte resumeCheckout sonucu sunucudan verir', async () => {
     const storage = new MemoryStorage();
     const state = { status: 'open' };

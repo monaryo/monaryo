@@ -18,7 +18,7 @@ Google Play Billing Library 8 üzerinde çalışır, satın almaları Monaryo su
 
 ```kotlin
 dependencies {
-    implementation("com.monaryo:monaryo-android:1.4.2")
+    implementation("com.monaryo:monaryo-android:1.5.0")
 }
 ```
 
@@ -116,6 +116,7 @@ fun PremiumScreen(offering: Offering, onClose: () -> Unit) {
 - Geri sayım, video, karusel ve plan sekmeleri (1.4.0): süreli sayaç ilk gösterimde başlar, cihazda saklanır ve bitince yeniden başlamaz; belge öyle isterse paketler, satın alma ve olaylar başka bir teklife geçer. Sessiz video kendiliğinden başlar; sesli video, kapatılmış sistem animasyonları ve Veri Tasarrufu kullanıcının dokunmasını bekler. Karusel, kullanıcı dokununca, animasyonlar kapalıyken ve TalkBack açıkken kendiliğinden ilerlemez. Video için sistemin `MediaPlayer`'ı kullanılır.
 - Görünürlük koşulları (1.4.0): bileşenler denemeye, pakete, sekmeye, platforma (`android`), dile, ülkeye (teklif isteğinde gönderilen), geri sayıma ve özel değişkenlere göre gizlenebilir. Tanınmayan bileşen atlanır, tanınmayan koşul sağlanmamış sayılır.
 - Çıkış teklifi (1.4.0): konsolda tanımlandıysa kullanıcı satın almadan kapatınca (düğme ya da geri tuşu) paywall yerinde ikinci ekranla değişir; `onDismiss` o ekran kapanınca çağrılır. Sıklık sınırı cihazda tutulur, ikinci ekranın olayları `exitOffer: true` taşır. Satın alma ya da hak açan geri yüklemeden sonra gösterilmez.
+- Çıkış anketi (1.5.0): belgede `exitSurvey` varsa kullanıcı satın almadan kapatınca (varsa çıkış teklifi de satın alınmadan kapandıktan sonra) "neden?" sorusu alt sayfada (`ModalBottomSheet`) sorulur. Sıklık (`session`: uygulama açıldığından beri bir kez; `days`: bu cihazda o kadar günde bir kez, paywall kimliğiyle saklanır) ve `sampleRate` (uygun kapatmaların yüzdesi, her kapatmada rastgele) cihazda uygulanır. Seçilen yanıt `paywall_survey_response` olayıyla (`surveyOption` = seçeneğin kimliği, ana paywall'un alanlarıyla) gönderilir; "Geç", dışına dokunma ya da geri tuşu olay üretmez. `onDismiss` anket kapanınca bir kez çağrılır. Soru ve seçenekler belgeden, "Geç" SDK'nın 30 dilinden gelir; seçenekler düğmedir, odak soruya gelir, sağdan sola dillerde aynalanır. `presentPaywall` de aynı davranışı izler.
 
 Metinlerdeki `{{custom.ad}}` yer tutucularının değerlerini paywall'u göstermeden önce verin; verilmeyende belgenin varsayılan metni yazılır. Değerler düz metindir (en çok 200 karakter), yalnız bellekte tutulur, sunucuya gönderilmez ve `logOut()` ile silinir:
 
@@ -396,6 +397,30 @@ Monaryo.shared.logOut()                        // yeni anonim kimlik üretir, ö
 
 `appUserId` 1–128 karakter olmalı ve yalnız `A-Z a-z 0-9 . _ : @ -` içermelidir.
 
+### Uygulamadan web ödemesi (1.5.0)
+
+Paketi mağaza yerine kendi ödeme sağlayıcınızda (Stripe, Paddle, iyzico) satarak mağaza komisyonunu ödemezsiniz. Konsolda
+**Web ödemeleri → Ayarlar → Uygulamadan web ödemesi**'ni açın ve sunulacak ülkeleri seçin (boş liste: her ülke).
+
+```kotlin
+if (Monaryo.shared.isWebPurchaseAvailable(pkg)) {
+    // "Web ile satın al" düğmesini gösterin
+    val info = Monaryo.shared.purchaseOnWeb(activity, pkg)
+    // Konsolda tanımlı kuponla (1.5.0): Monaryo.shared.purchaseOnWeb(activity, pkg, couponCode = "YAZ25")
+}
+```
+
+- Kupon (`couponCode`, isteğe bağlı): boşluklar kırpılır, büyük harfe çevrilmez, boşsa gönderilmez. İndirimi sağlayıcı uygular.
+  Uygulanamayan kupon ödeme sayfası açılmadan sunucunun koduyla `MonaryoException` olur: `coupon_invalid`, `coupon_expired`,
+  `coupon_limit_reached`, `coupon_customer_limit`, `coupon_not_applicable`, `coupon_currency_mismatch`, `coupon_amount_too_high`,
+  `coupon_provider_unsupported` (iyzico aboneliği), `coupon_duration_unsupported`, `coupon_trial_unsupported`, `coupon_provider_permission`
+  (sabitler `MonaryoException.COUPON_…`).
+- Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner.
+- Ödemeden kapatılırsa `purchase_cancelled`; ayar kapalıysa `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse
+  `web_checkout_country_not_allowed`; sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+- Mağaza kuralları ülkeye göre değişir (ör. ABD'de App Store dış bağlantıya izin verir). Hangi ülkelerde sunacağınız sizin
+  sorumluluğunuzdadır.
+
 ### Web satın alma bağlantısı (kullanma kodu)
 
 Satın alma bağlantısından kimliksiz ödeyen alıcı, ödeme sonuç sayfasında tek kullanımlık bir kod ve uygulamanızı açan bir düğme görür.
@@ -496,7 +521,7 @@ edilmez. **iOS'ta ve web'de Amazon Appstore yoktur.**
 1. Uygulama modülüne isteğe bağlı artifact'i ekleyin:
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
+   implementation("com.monaryo:monaryo-android-amazon:1.5.0")
    ```
 2. `AppstoreAuthenticationKey.pem` dosyasını indirin (Amazon Developer Console > My Apps > uygulama > Additional information > **View public key**) ve `app/src/main/assets/` altına koyun. Dosya yoksa Amazon satın almayı başlatmaz; logcat `DATA_AUTH_KEY_LOAD_FAILURE` yazar.
 3. Monaryo konsolunda Amazon SKU'larını ürün olarak ekleyip paketlere bağlayın (abonelikte dönem SKU'su) ve paylaşılan anahtarı girin: `docs/amazon-appstore.md`.

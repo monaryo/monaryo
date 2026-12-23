@@ -157,6 +157,12 @@ namespace MonaryoSdk
         public string Locale { get; set; }
 
         public CheckoutBuyer Buyer { get; set; }
+
+        /// <summary>
+        /// Konsolda tanımlı kupon kodu (1.5.0, sözleşme 3.11.2). Boşluklar kırpılır, büyük harfe çevrilmez; boşsa gönderilmez.
+        /// Uygulanamayan kupon oturum açmaz ve <c>coupon_…</c> kodlu <see cref="MonaryoException"/> fırlatılır.
+        /// </summary>
+        public string CouponCode { get; set; }
     }
 
     /// <summary><c>ResumeCheckoutAsync</c> sonucunun türü.</summary>

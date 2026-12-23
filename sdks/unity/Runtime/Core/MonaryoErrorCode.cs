@@ -111,6 +111,34 @@ namespace MonaryoSdk
         public const string RedemptionCodeExpired = "redemption_code_expired";
         /// <summary>Web satın alması başka bir kullanıcıya bağlanmış (409).</summary>
         public const string RedemptionCodeUsed = "redemption_code_used";
+        /// <summary>Uygulamadan web ödemesi bu uygulamada kapalı (403, sözleşme 3.11.7).</summary>
+        public const string WebCheckoutNotAllowed = "web_checkout_not_allowed";
+        /// <summary>Uygulamadan web ödemesi bu mağaza ülkesinde kapalı (403, sözleşme 3.11.7).</summary>
+        public const string WebCheckoutCountryNotAllowed = "web_checkout_country_not_allowed";
+        /// <summary>Web ödemesi sağlayıcıda tamamlanmadı (sözleşme 3.11.5).</summary>
+        public const string CheckoutFailed = "checkout_failed";
+        /// <summary>Kupon yok ya da kapalı (422, sözleşme 3.11.2, 1.5.0).</summary>
+        public const string CouponInvalid = "coupon_invalid";
+        /// <summary>Kupon geçerlilik aralığı dışında (422).</summary>
+        public const string CouponExpired = "coupon_expired";
+        /// <summary>Kuponun toplam kullanım sınırı doldu (422).</summary>
+        public const string CouponLimitReached = "coupon_limit_reached";
+        /// <summary>Kuponun kişi başı kullanım sınırı doldu (422).</summary>
+        public const string CouponCustomerLimit = "coupon_customer_limit";
+        /// <summary>Kupon bu ürüne uygulanamaz (422).</summary>
+        public const string CouponNotApplicable = "coupon_not_applicable";
+        /// <summary>Kuponun para birimi ürünün fiyatıyla eşleşmiyor (422).</summary>
+        public const string CouponCurrencyMismatch = "coupon_currency_mismatch";
+        /// <summary>Kupon indirimi fiyattan büyük (422).</summary>
+        public const string CouponAmountTooHigh = "coupon_amount_too_high";
+        /// <summary>Ödeme sağlayıcısı bu kuponu desteklemiyor (422; ör. iyzico aboneliği).</summary>
+        public const string CouponProviderUnsupported = "coupon_provider_unsupported";
+        /// <summary>Çok dönemli indirim bu planda uygulanamaz (422).</summary>
+        public const string CouponDurationUnsupported = "coupon_duration_unsupported";
+        /// <summary>Denemeli planda yalnız sürekli indirim uygulanır (422).</summary>
+        public const string CouponTrialUnsupported = "coupon_trial_unsupported";
+        /// <summary>Sağlayıcı anahtarının kupon yazma izni yok (409).</summary>
+        public const string CouponProviderPermission = "coupon_provider_permission";
 
         private static readonly HashSet<string> Known = new HashSet<string>
         {
@@ -126,6 +154,9 @@ namespace MonaryoSdk
             UnsupportedPlatform, ObserverModeEnabled, ObserverModeRequired, NoActiveSubscription, UnknownError, SignatureVerificationFailed, OfferNotSupported, PresentationUnavailable,
             PaywallNotAvailable, PaywallNoPackages, UnsupportedPaywallSchema, InvalidPaywall, FlowNotFound, AppleAdsUnavailable,
             RedemptionCodeInvalid, RedemptionCodeExpired, RedemptionCodeUsed,
+            WebCheckoutNotAllowed, WebCheckoutCountryNotAllowed, CheckoutFailed,
+            CouponInvalid, CouponExpired, CouponLimitReached, CouponCustomerLimit, CouponNotApplicable, CouponCurrencyMismatch,
+            CouponAmountTooHigh, CouponProviderUnsupported, CouponDurationUnsupported, CouponTrialUnsupported, CouponProviderPermission,
         };
 
         /// <summary>Yerel SDK'ların farklı adlandırdığı kodların tek tip karşılıkları (solda yerel kod).</summary>

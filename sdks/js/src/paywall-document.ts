@@ -2,6 +2,7 @@ import { MonaryoError } from './errors.js';
 import type {
   PaywallComponent,
   PaywallDocument,
+  PaywallExitSurvey,
   PaywallFeatureIcon,
   PaywallFeatureItem,
   PaywallPalette,
@@ -39,6 +40,7 @@ export const HTTPS_URL = /^https:\/\/[^\s]+$/;
 const OFFERING_ID = /^[A-Za-z0-9_.-]{1,64}$/;
 const ITEM_ID = /^[a-z][a-z0-9_-]{0,31}$/;
 const VARIABLE_NAME = /^[a-z][A-Za-z0-9_]{0,31}$/;
+const SURVEY_OPTION_ID = /^[a-z][a-z0-9_]{0,31}$/;
 const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const PACKAGE_ID = /^\$?[A-Za-z0-9_.-]{1,64}$/;
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
@@ -374,6 +376,41 @@ function parseVariables(value: unknown): Record<string, { defaultKey: string }> 
   return result;
 }
 
+/** Çıkış anketini (1.5.0) çözer; sıklık çıkış teklifiyle aynı biçimdedir. */
+function parseExitSurvey(value: unknown): PaywallExitSurvey {
+  const path = 'exitSurvey';
+  const o = obj(value, path);
+  const options = parseArray(o, 'options', path, 2, 6).map((item, i) => {
+    const at = `${path}.options[${i}]`;
+    const option = obj(item, at);
+    return { id: str(option, 'id', at, SURVEY_OPTION_ID), labelKey: str(option, 'labelKey', at, STRING_KEY) };
+  });
+  if (new Set(options.map((option) => option.id)).size !== options.length) fail(`${path}.options tekrarlı kimlik içeremez`);
+  const survey: PaywallExitSurvey = {
+    questionKey: str(o, 'questionKey', path, STRING_KEY),
+    options,
+    sampleRate: o['sampleRate'] === undefined ? 100 : num(o, 'sampleRate', path, 1, 100, true),
+  };
+  if (o['frequency'] !== undefined) {
+    const at = `${path}.frequency`;
+    const frequency = obj(o['frequency'], at);
+    survey.frequency =
+      oneOf(frequency, 'type', at, ['session', 'days'] as const) === 'session'
+        ? { type: 'session' }
+        : { type: 'days', days: num(frequency, 'days', at, 1, 365, true) };
+  }
+  return survey;
+}
+
+/** Bozuk anket belgeyi geçersiz kılmaz; anket yok sayılır. */
+function optionalExitSurvey(value: unknown): { exitSurvey?: PaywallExitSurvey } {
+  try {
+    return { exitSurvey: parseExitSurvey(value) };
+  } catch {
+    return {};
+  }
+}
+
 function checkRules(document: PaywallDocument): void {
   const counts: Record<string, number> = {};
   for (const component of document.components) counts[component.type] = (counts[component.type] ?? 0) + 1;
@@ -384,6 +421,14 @@ function checkRules(document: PaywallDocument): void {
 
   const defaults = document.strings[document.defaultLocale];
   if (!defaults) fail(`strings.${document.defaultLocale} (defaultLocale) zorunlu`);
+  // Anket kapatma düğmesi olmadan sorulamaz; kuralına uymayan ya da metni eksik anket (Swift ve Android SDK'larında olduğu gibi)
+  // paywall'u bozmaz, yalnız sorulmaz.
+  if (document.exitSurvey) {
+    const survey = document.exitSurvey;
+    if (!document.closeButton || [survey.questionKey, ...survey.options.map((option) => option.labelKey)].some((key) => defaults[key] === undefined)) {
+      delete document.exitSurvey;
+    }
+  }
   const variables = document.variables ?? {};
   const required = [
     ...PAYWALL_REQUIRED_STRING_KEYS,
@@ -442,6 +487,7 @@ export function parsePaywallDocument(value: unknown): PaywallDocument {
       theme: parseTheme(o['theme']),
       components: components.map((c, i) => parseComponent(c, `components[${i}]`)).filter((c) => c !== null),
       ...(o['variables'] !== undefined ? { variables: parseVariables(o['variables']) } : {}),
+      ...(o['exitSurvey'] !== undefined ? optionalExitSurvey(o['exitSurvey']) : {}),
     };
     checkRules(document);
     return document;

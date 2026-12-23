@@ -16,6 +16,7 @@
     "errorMessage": "Sprawdź połączenie i spróbuj ponownie.",
     "retry": "Spróbuj ponownie",
     "close": "Zamknij",
+    "surveySkip": "Pomiń",
     "ok": "OK",
     "statusActive": "Aktywna",
     "statusGracePeriod": "Problem z płatnością (okres karencji)",

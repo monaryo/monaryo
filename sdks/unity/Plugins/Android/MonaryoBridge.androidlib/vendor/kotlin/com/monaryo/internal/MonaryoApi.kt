@@ -31,6 +31,9 @@ internal data class SubscriberResponse(
 /** `/offerings` yanıtı: çözülmüş yapı ve önbellek için ham gövde. */
 internal data class OfferingsResponse(val raw: RawOfferings, val rawJson: String, val verification: VerificationResult)
 
+/** Web ödeme oturumu (sözleşme 3.11.2, 3.11.3); [subscriber] yalnız `completed` iken dolu. */
+internal data class CheckoutState(val id: String, val status: String, val url: String?, val subscriber: SubscriberResponse?)
+
 /** `POST /sdk/v1/test-store/purchases` yanıtı (sözleşme 3.9.1). */
 internal data class TestStorePurchaseResponse(val subscriber: SubscriberResponse, val transactionId: String?)
 
@@ -197,6 +200,52 @@ internal class MonaryoApi(
     /** `POST /sdk/v1/web-redemptions` (sözleşme 3.16). Aynı kullanıcı için tekrarı başarılıdır; yeniden deneme güvenlidir. */
     suspend fun redeemWebPurchase(appUserId: String, code: String): SubscriberResponse =
         subscriber(request("POST", "/sdk/v1/web-redemptions", JSONObject().put("appUserId", appUserId).put("code", code).toString()))
+
+    /**
+     * `POST /sdk/v1/checkouts` (sözleşme 3.11.2, 3.11.7). Dönüş adresi gönderilmez; ödeme sonunda Monaryo'nun "uygulamaya
+     * dönebilirsiniz" sayfası açılır. Aynı [idempotencyKey] aynı oturumu döndürür.
+     *
+     * [couponCode] (1.5.0) boşlukları kırpılarak gönderilir, büyük harfe çevrilmez; boşsa alan hiç gönderilmez. Uygulanamayan
+     * kupon `422` ve sunucunun `coupon_…` koduyla [MonaryoException] olur.
+     */
+    suspend fun createCheckout(
+        appUserId: String,
+        productId: String,
+        offeringId: String?,
+        locale: String?,
+        storefrontCountry: String?,
+        idempotencyKey: String,
+        couponCode: String? = null,
+    ): CheckoutState {
+        val body = JSONObject().put("appUserId", appUserId).put("productId", productId)
+        offeringId?.let { body.put("presentedOfferingId", it) }
+        locale?.let { body.put("locale", it) }
+        storefrontCountry?.let { body.put("storefrontCountry", it) }
+        couponCode?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("couponCode", it) }
+        return checkoutState(send(request("POST", "/sdk/v1/checkouts", body.toString(), idempotencyKey)))
+    }
+
+    /** `GET /sdk/v1/checkouts/{id}?appUserId=…` (sözleşme 3.11.3). */
+    suspend fun getCheckout(id: String, appUserId: String): CheckoutState =
+        checkoutState(send(request("GET", "/sdk/v1/checkouts/${encode(id)}?appUserId=${encode(appUserId)}")))
+
+    private fun checkoutState(response: ApiResponse): CheckoutState {
+        val text = response.response.body.orEmpty()
+        val root = JSONObject(text)
+        val checkout = root.getJSONObject("checkout")
+        val subscriber = if (root.has("subscriber") && !root.isNull("subscriber")) {
+            val (info, created) = JsonParser.parseSubscriberResponse(text)
+            SubscriberResponse(info.copy(verification = response.verification), text, created)
+        } else {
+            null
+        }
+        return CheckoutState(
+            checkout.getString("id"),
+            checkout.getString("status"),
+            checkout.optString("url").takeIf { it.isNotBlank() && !checkout.isNull("url") },
+            subscriber,
+        )
+    }
 
     /** `GET /sdk/v1/offers?appUserId=…[&productId=…]` (sözleşme 3.8.1). */
     suspend fun getOffers(appUserId: String, productId: String?): List<StoreOffer> {
@@ -396,7 +445,7 @@ internal class MonaryoApi(
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     companion object {
-        const val SDK_VERSION: String = "1.4.2"
+        const val SDK_VERSION: String = "1.5.0"
         const val SDK_HEADER: String = "kotlin/$SDK_VERSION"
         const val PLATFORM: String = "android"
         const val MAX_ATTEMPTS: Int = 3

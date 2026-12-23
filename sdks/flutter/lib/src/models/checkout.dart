@@ -287,6 +287,7 @@ class PurchaseOptions {
     this.locale,
     this.buyer,
     this.cancellation,
+    this.couponCode,
   });
 
   /// Açılış biçimi; varsayılan `Monaryo.configure` içindeki `checkout`.
@@ -308,6 +309,23 @@ class PurchaseOptions {
 
   /// Beklemeyi iptal etmek için kullanılan nesne.
   final CheckoutCancellation? cancellation;
+
+  /// Konsolda tanımlı kupon kodu (sözleşme 3.11.2). Baştaki ve sondaki
+  /// boşluklar kırpılır, büyük harfe çevrilmez; boşsa gönderilmez. Kupon
+  /// uygulanamazsa oturum açılmaz ve sunucunun `coupon_…` koduyla
+  /// [MonaryoException] fırlatılır.
+  final String? couponCode;
+
+  /// [couponCode] değiştirilmiş kopya.
+  PurchaseOptions withCouponCode(String? couponCode) => PurchaseOptions(
+    checkout: checkout,
+    successUrl: successUrl,
+    cancelUrl: cancelUrl,
+    locale: locale,
+    buyer: buyer,
+    cancellation: cancellation,
+    couponCode: couponCode,
+  );
 }
 
 /// `Monaryo.resumeCheckout` sonucunun durumu.

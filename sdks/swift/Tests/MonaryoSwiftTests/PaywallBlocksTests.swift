@@ -11,6 +11,19 @@ extension PaywallStateStore {
     }
 }
 
+/// Testlerde değiştirilebilen rastgele değer.
+final class RandomBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Double
+
+    init(_ value: Double) { stored = value }
+
+    var value: Double {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
 /// `contracts/examples/paywall-v1.blocks.example.json` belgesiyle kurulan teklifler.
 private enum BlocksFixtures {
     static let lifetimeProduct = StoreProduct(
@@ -96,6 +109,39 @@ struct PaywallBlocksDocumentTests {
         model.components.enumerated().compactMap { index, component in
             guard case .text(let key) = component, model.isVisible(at: index, packageID: packageID) else { return nil }
             return key
+        }
+    }
+
+    @Test("Çıkış anketi sözleşme örneğinden çözülür; bozuk anket belgeyi engellemez")
+    func decodesExitSurvey() throws {
+        let document = try decode(BlocksFixtures.document())
+        let survey = try #require(document.exitSurvey)
+        #expect(survey.questionKey == "surveyQuestion")
+        #expect(survey.options.map(\.id) == ["too_expensive", "just_looking", "missing_feature"])
+        #expect(survey.options.map(\.labelKey) == ["surveyTooExpensive", "surveyJustLooking", "surveyMissingFeature"])
+        #expect(survey.sampleRate == 50)
+        #expect(survey.frequency == .days(7))
+        #expect(document.strings["ar"]?[survey.questionKey] != nil)
+
+        let defaults = try decode(BlocksFixtures.document { root in
+            root["exitSurvey"] = ["questionKey": "surveyQuestion", "options": [
+                ["id": "a", "labelKey": "surveyTooExpensive"], ["id": "b", "labelKey": "surveyJustLooking"],
+            ]]
+        })
+        #expect(defaults.exitSurvey?.sampleRate == 100)
+        #expect(defaults.exitSurvey?.frequency == nil)
+
+        let brokenSurveys: [[String: Any]] = [
+            ["questionKey": "q", "options": [["id": "a", "labelKey": "x"]]],
+            ["questionKey": "q", "options": [["id": "Bad", "labelKey": "x"], ["id": "b", "labelKey": "y"]]],
+            ["questionKey": "q", "options": [["id": "a", "labelKey": "x"], ["id": "a", "labelKey": "y"]]],
+            ["questionKey": "q", "options": [["id": "a", "labelKey": "x"], ["id": "b", "labelKey": "y"]], "frequency": ["type": "hourly"]],
+            ["questionKey": "q", "options": [["id": "a", "labelKey": "x"], ["id": "b", "labelKey": "y"]], "sampleRate": 0],
+        ]
+        for broken in brokenSurveys {
+            let document = try decode(BlocksFixtures.document { $0["exitSurvey"] = broken })
+            #expect(document.exitSurvey == nil)
+            #expect(document.components.count == 13)
         }
     }
 
@@ -251,6 +297,44 @@ struct PaywallStateStoreTests {
         #expect(state.formatted(locale: Locale(identifier: "en")) == "1 day \u{2066}01:01:01\u{2069}")
         clock.advance(by: 90_061)
         #expect(store.readCountdown(component, paywallID: "main") == .ended)
+    }
+
+    @Test("Çıkış anketi sıklığı ve örnekleme oranı")
+    func surveyEligibility() {
+        let values = InMemoryKeyValueStore()
+        let clock = TestClock()
+        let options = [PaywallExitSurvey.Option(id: "a", labelKey: "x"), .init(id: "b", labelKey: "y")]
+        let random = RandomBox(0.49)
+        let make = { PaywallStateStore(store: values, now: { clock.now }, random: { random.value }) }
+        let sampled = PaywallExitSurvey(questionKey: "q", options: options, sampleRate: 50)
+        let store = make()
+        #expect(store.shouldAskExitSurvey(sampled, paywallID: "main"))
+        random.value = 0.5
+        #expect(!store.shouldAskExitSurvey(sampled, paywallID: "main"))
+        // Sıklığı olmayan anket her uygun kapatmada yeniden çekilir.
+        random.value = 0.1
+        store.markExitSurveyShown(paywallID: "main")
+        #expect(store.shouldAskExitSurvey(sampled, paywallID: "main"))
+
+        let session = PaywallExitSurvey(questionKey: "q", options: options, frequency: .session)
+        let fresh = make()
+        #expect(fresh.shouldAskExitSurvey(session, paywallID: "s"))
+        fresh.markExitSurveyShown(paywallID: "s")
+        #expect(!fresh.shouldAskExitSurvey(session, paywallID: "s"))
+        #expect(fresh.shouldAskExitSurvey(session, paywallID: "other"))
+        #expect(make().shouldAskExitSurvey(session, paywallID: "s"))
+
+        let weekly = PaywallExitSurvey(questionKey: "q", options: options, frequency: .days(7))
+        let next = make()
+        #expect(next.shouldAskExitSurvey(weekly, paywallID: "w"))
+        next.markExitSurveyShown(paywallID: "w")
+        #expect(values.string(forKey: "monaryo.paywall.survey.w") != nil)
+        #expect(!make().shouldAskExitSurvey(weekly, paywallID: "w"))
+        clock.advance(by: 7 * 86_400)
+        #expect(make().shouldAskExitSurvey(weekly, paywallID: "w"))
+        // Anket ile çıkış teklifi ayrı sayılır.
+        #expect(make().canShowExitOffer(.days(7), paywallID: "w"))
+        #expect(PaywallExitSurvey(questionKey: "q", options: options, sampleRate: 500).sampleRate == 100)
     }
 
     @Test("Çıkış teklifi oturumda bir kez, gün sınırında N günde bir gösterilir")
@@ -423,6 +507,120 @@ struct PaywallBlocksViewModelTests {
         let events = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
         #expect(events.map { $0["exitOffer"] as? Bool } == [nil, true])
         #expect(events[0].keys.contains("exitOffer") == false)
+    }
+
+    @Test("Çıkış anketi: seçilen yanıt ana paywall alanlarıyla gönderilir, sıklık sınırı uygulanır")
+    func exitSurveyAnswer() async throws {
+        let values = InMemoryKeyValueStore()
+        let clock = TestClock()
+        let env = try BlocksFixtures.environment(keyValueStore: values, clock: clock)
+        let store = PaywallStateStore(store: values, now: { clock.now }, random: { 0 })
+        let recorder = PaywallActionRecorder()
+        let first = try await viewModel(env, recorder: recorder, store: store)
+        first.handleAppear()
+        first.handleClose()
+        #expect(!first.presentExitOffer())
+        #expect(first.presentExitSurvey())
+        let survey = try #require(first.exitSurvey)
+        #expect(survey.question == "Neden vazgeçtiniz?")
+        #expect(survey.options.map(\.label) == ["Fiyat yüksek", "Sadece bakıyorum", "Aradığım özellik yok"])
+        #expect(survey.skip == "Geç")
+        #expect(!survey.isRightToLeft)
+        // Aynı ekranda ikinci kez sorulmaz.
+        #expect(!first.presentExitSurvey())
+        first.answerExitSurvey("bilinmeyen")
+        #expect(first.exitSurvey != nil)
+        first.answerExitSurvey("too_expensive")
+        #expect(first.exitSurvey == nil)
+        await drain(first)
+        #expect(recorder.drafts.map(\.type) == [.impression, .close, .surveyResponse])
+        let answer = try #require(recorder.drafts.last)
+        #expect(answer.surveyOption == "too_expensive" && !answer.exitOffer && answer.packageId == nil)
+        #expect(answer.offeringId == "default" && answer.paywallId == "main" && answer.paywallVersion == 4)
+        #expect(answer.experimentId == "5f0c" && answer.variant == "b" && answer.placement == "onboarding")
+        #expect(recorder.drafts.dropLast().allSatisfy { $0.surveyOption == nil })
+
+        // Belgedeki sıklık 7 gün: yeni ekran ve yeni oturumda da süre dolmadan sorulmaz.
+        let second = try await viewModel(env, recorder: recorder, store: PaywallStateStore(store: values, now: { clock.now }, random: { 0 }))
+        second.handleAppear()
+        second.handleClose()
+        #expect(!second.presentExitSurvey())
+        clock.advance(by: 7 * 86_400)
+        let third = try await viewModel(env, recorder: recorder, store: PaywallStateStore(store: values, now: { clock.now }, random: { 0 }))
+        third.handleAppear()
+        third.handleClose()
+        #expect(third.presentExitSurvey())
+    }
+
+    @Test("Çıkış anketi: Geç olay üretmez; satın alan kullanıcıya sorulmaz; Arapçada aynalanır")
+    func exitSurveySkip() async throws {
+        let env = try BlocksFixtures.environment()
+        let recorder = PaywallActionRecorder()
+        let store = PaywallStateStore(store: InMemoryKeyValueStore(), now: { Date() }, random: { 0 })
+        let skipped = try await viewModel(env, recorder: recorder, store: store)
+        skipped.handleAppear()
+        skipped.handleClose()
+        #expect(skipped.presentExitSurvey())
+        skipped.skipExitSurvey()
+        #expect(skipped.exitSurvey == nil)
+        await drain(skipped)
+        #expect(recorder.drafts.map(\.type) == [.impression, .close])
+
+        let buyer = try await viewModel(env, recorder: PaywallActionRecorder(), store: PaywallStateStore.inMemory())
+        buyer.handleAppear()
+        _ = await buyer.purchase()
+        #expect(!buyer.presentExitSurvey())
+
+        let arabic = PaywallViewModel(
+            offering: try #require(try await env.monaryo.offerings().current),
+            preferredLanguage: "ar",
+            store: PaywallStateStore(store: InMemoryKeyValueStore(), now: { Date() }, random: { 0 }),
+            actions: PaywallActionRecorder().actions
+        )
+        arabic.handleAppear()
+        #expect(arabic.presentExitSurvey())
+        #expect(arabic.exitSurvey?.isRightToLeft == true)
+        #expect(arabic.exitSurvey?.question == "لماذا تغادر؟")
+        #expect(arabic.exitSurvey?.skip == PaywallStrings.forLocale("ar").surveySkip)
+    }
+
+    @Test("Çıkış teklifi önce gösterilir; anket o da satın alınmadan kapanınca ana paywall adına sorulur")
+    func exitSurveyAfterExitOffer() async throws {
+        let env = try BlocksFixtures.environment(exitOffer: BlocksFixtures.sessionExit)
+        let recorder = PaywallActionRecorder()
+        let store = PaywallStateStore(store: InMemoryKeyValueStore(), now: { Date() }, random: { 0 })
+        let viewModel = try await viewModel(env, recorder: recorder, store: store)
+        viewModel.handleAppear()
+        viewModel.handleClose()
+        #expect(viewModel.presentExitOffer())
+        viewModel.handleClose()
+        #expect(!viewModel.presentExitOffer())
+        #expect(viewModel.presentExitSurvey())
+        viewModel.answerExitSurvey("just_looking")
+        await drain(viewModel)
+        #expect(recorder.drafts.map(\.type) == [.impression, .close, .impression, .close, .surveyResponse])
+        let answer = try #require(recorder.drafts.last)
+        #expect(!answer.exitOffer && answer.offeringId == "default" && answer.paywallId == "main" && answer.experimentId == "5f0c")
+    }
+
+    @Test("Anket yanıtının olay gövdesi surveyOption taşır; öteki olaylarda alan yoktur")
+    func surveyPayload() async throws {
+        let env = try BlocksFixtures.environment()
+        let offering = try #require(try await env.monaryo.offerings().current)
+        let paywall = try #require(offering.paywall)
+        await env.monaryo.enqueuePaywallEvent(PaywallEventDraft(type: .close, offering: offering, paywall: paywall))
+        await env.monaryo.enqueuePaywallEvent(PaywallEventDraft(type: .surveyResponse, offering: offering, paywall: paywall, surveyOption: "too_expensive"))
+        let data = try #require(env.keyValueStore.data(forKey: PaywallEventQueue.storageKey))
+        let events = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        #expect(events.map { $0["type"] as? String } == ["paywall_close", "paywall_survey_response"])
+        #expect(events[0].keys.contains("surveyOption") == false)
+        #expect(events[1]["surveyOption"] as? String == "too_expensive")
+        #expect(events[1]["paywallId"] as? String == "main" && events[1]["offeringId"] as? String == "default")
+        #expect(events[1].keys.contains("exitOffer") == false && events[1].keys.contains("packageId") == false)
+
+        await #expect(throws: MonaryoError.self) {
+            try await env.monaryo.trackPaywallEvent(.surveyResponse, offering: offering)
+        }
     }
 
     @Test("setPaywallVariables değerleri paywall'a geçer ve logOut ile silinir")

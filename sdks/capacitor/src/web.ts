@@ -122,7 +122,7 @@ export class MonaryoWeb extends WebPlugin implements MonaryoNativePlugin {
         message: client.usesTestStore ? 'Monaryo: Test Store teklifle satın almayı desteklemez.' : "Monaryo: web ödemesi mağaza teklifiyle satın almayı desteklemez.",
       });
     }
-    if (!client.usesTestStore) return { value: purchaseResultJson(await this.purchaseOnWeb(client, options)) };
+    if (!client.usesTestStore) return { value: purchaseResultJson(await this.checkoutOnWeb(client, options)) };
     // Paket JS'ten gelen alanlarla değil, @monaryo/sdk'nın teklif listesinden kimliğiyle yeniden bulunur.
     const offerings = await this.call(() => client.getOfferings());
     const offering = offerings.all[options.offeringIdentifier] ?? this.placementOfferings[options.offeringIdentifier];
@@ -169,7 +169,7 @@ export class MonaryoWeb extends WebPlugin implements MonaryoNativePlugin {
    * Paket son okunan tekliflerden kimliğiyle bulunur. Liste yeniden istenmez: araya giren ağ isteği tarayıcının
    * kullanıcı hareketi süresini tüketip yeni pencerenin engellenmesine yol açabilir.
    */
-  private async purchaseOnWeb(
+  private async checkoutOnWeb(
     client: MonaryoWebClient,
     options: { offeringIdentifier: string; packageIdentifier: string; web?: WebCheckoutOptions },
   ): Promise<JsPurchaseResult> {
@@ -400,6 +400,20 @@ export class MonaryoWeb extends WebPlugin implements MonaryoNativePlugin {
   async logOut(): Promise<NativeValue<string>> {
     const client = this.requireClient();
     return { value: customerInfoJson(await this.call(() => client.logOut())) };
+  }
+
+  /** Tarayıcıda her satın alma zaten web ödemesidir; Test Store'da web ödemesi yoktur (sözleşme 3.11.7). */
+  async purchaseOnWeb(options: { offeringIdentifier: string; packageIdentifier: string; couponCode?: string | null }): Promise<NativeValue<string>> {
+    const client = this.requireClient();
+    if (client.usesTestStore) throw unsupportedOnWeb('purchaseOnWeb', 'Test Store web ödemesi açmaz');
+    // Kupon @monaryo/sdk'ya olduğu gibi verilir; kırpma ve boş kodu atlama orada yapılır.
+    const web: WebCheckoutOptions | undefined = typeof options.couponCode === 'string' ? { couponCode: options.couponCode } : undefined;
+    const request = { offeringIdentifier: options.offeringIdentifier, packageIdentifier: options.packageIdentifier, ...(web ? { web } : {}) };
+    return { value: customerInfoJson((await this.checkoutOnWeb(client, request)).customerInfo) };
+  }
+
+  async isWebPurchaseAvailable(): Promise<NativeValue<boolean>> {
+    return { value: !this.requireClient().usesTestStore };
   }
 
   async redeemWebPurchase(options: { codeOrUrl: string }): Promise<NativeValue<string>> {

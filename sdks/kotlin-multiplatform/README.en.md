@@ -8,7 +8,7 @@ Kotlin SDK (`com.monaryo`, Google Play Billing 8.3.0) on Android and to **Monary
 requests, caching, signature verification and store flows run in the native SDKs (the `X-Monaryo-SDK` header is also sent by the native
 layer); this package adds validation, model mapping and uniform error codes.
 
-- Version: 1.4.2 (changes: [CHANGELOG.en.md](./CHANGELOG.en.md))
+- Version: 1.5.0 (changes: [CHANGELOG.en.md](./CHANGELOG.en.md))
 - Contract: `contracts/sdk-v1.md` (3.1–3.10, 3.6.1, 7, 7.2, 7.5, 7.6)
 
 ## Version compatibility
@@ -18,8 +18,8 @@ layer); this package adds validation, model mapping and uniform error codes.
 | Kotlin | 2.0.21 (the consuming project must use 2.0.21 or later) |
 | Gradle / AGP / JDK | Gradle 8.11.1, AGP 8.7.3, JDK 17 |
 | Targets | `androidTarget()` (minSdk 24, compileSdk 35, JVM 17), `iosArm64()`, `iosSimulatorArm64()`, `iosX64()` |
-| Native Android SDK | `com.monaryo:monaryo-android` 1.4.2 (Play Billing 8.3.0) |
-| Native iOS SDK | MonaryoSwift 1.4.2 (iOS 15+, Swift 6) + the `MonaryoKMPBridge` Swift package in this folder |
+| Native Android SDK | `com.monaryo:monaryo-android` 1.5.0 (Play Billing 8.3.0) |
+| Native iOS SDK | MonaryoSwift 1.5.0 (iOS 15+, Swift 6) + the `MonaryoKMPBridge` Swift package in this folder |
 | Libraries | kotlinx-coroutines 1.9.0 (`api`), kotlinx-serialization-json 1.7.3, atomicfu 0.25.0 |
 
 ## Installation
@@ -50,7 +50,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation("com.monaryo:monaryo-kmp:1.4.2")
+            implementation("com.monaryo:monaryo-kmp:1.5.0")
         }
     }
 }
@@ -172,13 +172,14 @@ All functions are on the `com.monaryo.kmp.Monaryo` object; unless noted otherwis
 | `appAccountToken(appUserId): String`, `obfuscatedAccountId(appUserId): String` (not `suspend`) | 1.4.0: store identifiers that link a purchase to the subscriber (contract 7.6); pure functions |
 | `logIn(appUserId): LogInResult`, `logOut(): CustomerInfo` | Linking an identity and a new anonymous identity |
 | `redeemWebPurchase(codeOrUrl): CustomerInfo` | Attaches a purchase made through a purchase link without an identity to the current user (contract 3.16) |
+| `isWebPurchaseAvailable(pkg): Boolean`, `purchaseOnWeb(pkg, couponCode = null): CustomerInfo` | 1.5.0: in-app web checkout (contract 3.11.7). Turned on in the console with a country list; the page opens inside the app. `couponCode` is a coupon set up in the console (3.11.2): trimmed and omitted when empty; passed to the Kotlin SDK on Android and to MonaryoSwift on iOS. Errors: `purchase_cancelled`, `web_checkout_not_allowed`, `web_checkout_country_not_allowed`, `checkout_failed`, and when the coupon cannot be applied, before the payment page opens, `MonaryoErrorCode.COUPON_…` (`coupon_invalid`, `coupon_expired`, `coupon_provider_unsupported`, etc.) |
 | `setAttributes(map): SetAttributesResult` | Subscriber attributes (contract 3.5); a `null` value deletes. The reserved `$refundDataConsent` key (1.3.0) carries the consent to share data for Apple refund reviews |
 | `setEmail`, `setDisplayName`, `setPhoneNumber`, `setPushToken`, `setAdvertisingId`, `setAttConsentStatus` | Shortcuts. `setPushToken`: iOS `$apnsTokens`, Android `$fcmTokens`; `setAdvertisingId`: iOS `$idfa`, Android `$gpsAdId`; `setAttConsentStatus` is iOS only (`unsupported_platform` on Android) |
 | `getOffers(productId = null): List<StoreOffer>` | The active offers in the console and the subscriber's eligibility (contract 3.8) |
 | `presentOfferCodeRedemption(offer = null)` | iOS: App Store code redemption sheet. Android: the offer's `redemptionUrl` address (an offer of kind `offer_code` is required) |
 | `getWallet(): Wallet`, `getWalletTransactions(currency, limit, cursor): WalletTransactionPage` | Virtual currency balances and transactions (contract 3.10) |
 | `spendCurrency(currency, amount, reference, idempotencyKey): WalletOperation` | Spending from the wallet |
-| `presentPaywall(offeringId = null): PaywallResult` | Shows the native paywall as a modal: `Purchased`, `Restored`, `Cancelled`, `Error`. A presentation error is an `Error` result, not an exception; if none of the packages are in the store, `paywall_no_packages` is returned without opening the screen |
+| `presentPaywall(offeringId = null): PaywallResult` | Shows the native paywall as a modal: `Purchased`, `Restored`, `Cancelled`, `Error`. A presentation error is an `Error` result, not an exception; if none of the packages are in the store, `paywall_no_packages` is returned without opening the screen. 1.5.0: when the document has an `exitSurvey`, closing without a purchase asks "why?" (drawn by the Kotlin SDK on Android and MonaryoSwift on iOS); the result is returned once after the survey closes |
 | `setPaywallVariables(map)` | 1.4.0: values for `{{custom.name}}` in paywall texts; kept in memory only and cleared by `logOut` |
 | `getOfferings(placement): Offerings` | Offerings assigned to the placement |
 | `changeSubscription(pkg, replacementMode = AUTOMATIC, oldProductId = null): PurchaseResult` | Plan change; on iOS the App Store handles it |
@@ -482,7 +483,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On i
 1. Add the optional artifact to the Android app module (or `androidMain`):
 
    ```kotlin
-   implementation("com.monaryo:monaryo-android-amazon:1.4.2")
+   implementation("com.monaryo:monaryo-android-amazon:1.5.0")
    ```
 2. Download `AppstoreAuthenticationKey.pem` (Amazon Developer Console > My Apps > app > Additional information > **View public key**) and put it in `app/src/main/assets/`. Without the file Amazon does not start purchases and logcat shows `DATA_AUTH_KEY_LOAD_FAILURE`.
 3. In the Monaryo console add the Amazon SKUs as products, link them to packages (the term SKU for subscriptions) and enter the shared key: `docs/amazon-appstore.md`.
@@ -547,7 +548,7 @@ are in the table in the [MonaryoSwift README](https://github.com/monaryo/monaryo
 - On iOS, the shared module's framework must be **static** and the `MonaryoKMPBridge` package must be added to the app target.
   The `ios-bridge` package depends on MonaryoSwift through a relative path in the repository (`../../swift`); the folder layout must be preserved.
   The Kotlin library comes from Maven Central, while the bridge package is added from a copy of the repository.
-- The Android artifact declares the `com.monaryo:monaryo-android:1.4.2` dependency; both packages are on Maven Central.
+- The Android artifact declares the `com.monaryo:monaryo-android:1.5.0` dependency; both packages are on Maven Central.
 - The paywall and the Customer Center are presented only as modals; to embed them as Compose / SwiftUI components, use the native SDKs
   directly.
 - On Android, purchases and presentation need a foreground `Activity`; otherwise `store_error` / `presentation_unavailable`

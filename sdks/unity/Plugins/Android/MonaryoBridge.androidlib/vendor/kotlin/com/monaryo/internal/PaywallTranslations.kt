@@ -17,6 +17,7 @@ internal object PaywallTranslations {
             processing = "בעיבוד",
             playVideo = "הפעלת הסרטון",
             pauseVideo = "השהיית הסרטון",
+            surveySkip = "דילוג",
         )
         "pl" -> PaywallSdkStrings.translated(
             names = listOf("dzień", "tydzień", "miesiąc", "rok"),
@@ -30,6 +31,7 @@ internal object PaywallTranslations {
             processing = "Przetwarzanie",
             playVideo = "Odtwórz wideo",
             pauseVideo = "Wstrzymaj wideo",
+            surveySkip = "Pomiń",
         )
         "uk" -> PaywallSdkStrings.translated(
             names = listOf("день", "тиждень", "місяць", "рік"),
@@ -44,6 +46,7 @@ internal object PaywallTranslations {
             processing = "Обробка",
             playVideo = "Відтворити відео",
             pauseVideo = "Призупинити відео",
+            surveySkip = "Пропустити",
         )
         "ro" -> PaywallSdkStrings.translated(
             names = listOf("zi", "săptămână", "lună", "an"),
@@ -58,6 +61,7 @@ internal object PaywallTranslations {
             processing = "Se procesează",
             playVideo = "Redă videoclipul",
             pauseVideo = "Pune videoclipul pe pauză",
+            surveySkip = "Omite",
         )
         "cs" -> PaywallSdkStrings.translated(
             names = listOf("den", "týden", "měsíc", "rok"),
@@ -71,6 +75,7 @@ internal object PaywallTranslations {
             processing = "Zpracování",
             playVideo = "Přehrát video",
             pauseVideo = "Pozastavit video",
+            surveySkip = "Přeskočit",
         )
         "hu" -> PaywallSdkStrings.translated(
             names = listOf("nap", "hét", "hónap", "év"),
@@ -83,6 +88,7 @@ internal object PaywallTranslations {
             processing = "Feldolgozás",
             playVideo = "Videó lejátszása",
             pauseVideo = "Videó szüneteltetése",
+            surveySkip = "Kihagyás",
         )
         "el" -> PaywallSdkStrings.translated(
             names = listOf("ημέρα", "εβδομάδα", "μήνας", "έτος"),
@@ -95,6 +101,7 @@ internal object PaywallTranslations {
             processing = "Επεξεργασία",
             playVideo = "Αναπαραγωγή βίντεο",
             pauseVideo = "Παύση βίντεο",
+            surveySkip = "Παράλειψη",
         )
         "bg" -> PaywallSdkStrings.translated(
             names = listOf("ден", "седмица", "месец", "година"),
@@ -107,6 +114,7 @@ internal object PaywallTranslations {
             processing = "Обработва се",
             playVideo = "Пускане на видеото",
             pauseVideo = "Пауза на видеото",
+            surveySkip = "Пропусни",
         )
         "sv" -> PaywallSdkStrings.translated(
             names = listOf("dag", "vecka", "månad", "år"),
@@ -119,6 +127,7 @@ internal object PaywallTranslations {
             processing = "Bearbetar",
             playVideo = "Spela upp video",
             pauseVideo = "Pausa video",
+            surveySkip = "Hoppa över",
         )
         "da" -> PaywallSdkStrings.translated(
             names = listOf("dag", "uge", "måned", "år"),
@@ -131,6 +140,7 @@ internal object PaywallTranslations {
             processing = "Behandler",
             playVideo = "Afspil video",
             pauseVideo = "Sæt video på pause",
+            surveySkip = "Spring over",
         )
         "nb" -> PaywallSdkStrings.translated(
             names = listOf("dag", "uke", "måned", "år"),
@@ -143,6 +153,7 @@ internal object PaywallTranslations {
             processing = "Behandler",
             playVideo = "Spill av video",
             pauseVideo = "Sett video på pause",
+            surveySkip = "Hopp over",
         )
         "fi" -> PaywallSdkStrings.translated(
             names = listOf("päivä", "viikko", "kuukausi", "vuosi"),
@@ -155,6 +166,7 @@ internal object PaywallTranslations {
             processing = "Käsitellään",
             playVideo = "Toista video",
             pauseVideo = "Keskeytä video",
+            surveySkip = "Ohita",
         )
         "hi" -> PaywallSdkStrings.translated(
             names = listOf("दिन", "सप्ताह", "महीना", "साल"),
@@ -167,6 +179,7 @@ internal object PaywallTranslations {
             processing = "प्रोसेस हो रहा है",
             playVideo = "वीडियो चलाएँ",
             pauseVideo = "वीडियो रोकें",
+            surveySkip = "छोड़ें",
         )
         "id" -> PaywallSdkStrings.translated(
             names = listOf("hari", "minggu", "bulan", "tahun"),
@@ -179,6 +192,7 @@ internal object PaywallTranslations {
             processing = "Memproses",
             playVideo = "Putar video",
             pauseVideo = "Jeda video",
+            surveySkip = "Lewati",
         )
         "vi" -> PaywallSdkStrings.translated(
             names = listOf("ngày", "tuần", "tháng", "năm"),
@@ -191,6 +205,7 @@ internal object PaywallTranslations {
             processing = "Đang xử lý",
             playVideo = "Phát video",
             pauseVideo = "Tạm dừng video",
+            surveySkip = "Bỏ qua",
         )
         "th" -> PaywallSdkStrings.translated(
             names = listOf("วัน", "สัปดาห์", "เดือน", "ปี"),
@@ -203,6 +218,7 @@ internal object PaywallTranslations {
             processing = "กำลังดำเนินการ",
             playVideo = "เล่นวิดีโอ",
             pauseVideo = "หยุดวิดีโอชั่วคราว",
+            surveySkip = "ข้าม",
         )
         "az" -> PaywallSdkStrings.translated(
             names = listOf("gün", "həftə", "ay", "il"),
@@ -215,6 +231,7 @@ internal object PaywallTranslations {
             processing = "Emal olunur",
             playVideo = "Videonu oxut",
             pauseVideo = "Videonu dayandır",
+            surveySkip = "Keç",
         )
         else -> null
     }

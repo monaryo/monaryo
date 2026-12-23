@@ -329,6 +329,80 @@ class PaywallPackageOption {
   ].where((String s) => s.isNotEmpty).join(', ');
 }
 
+/// Çıkış anketinin cihaz ayarlarıyla çözülmüş çizim modeli.
+class PaywallExitSurveyModel {
+  const PaywallExitSurveyModel._({
+    required this.question,
+    required this.options,
+    required this.skipLabel,
+    required this.textDirection,
+    required this.palette,
+    required this.cornerRadius,
+  });
+
+  /// [document] içindeki anketi paywall'un yerel ayar kuralıyla çözer; belgede
+  /// anket yoksa ya da sorusu boşsa `null` döner. Metni boş seçenek atlanır;
+  /// ikiden az seçenek kalırsa anket sorulmaz.
+  static PaywallExitSurveyModel? build({
+    required PaywallDocument document,
+    required Locale locale,
+    required Brightness brightness,
+  }) {
+    final PaywallExitSurvey? survey = document.exitSurvey;
+    if (survey == null) return null;
+    final String localeTag = PaywallRenderModel.selectLocale(document, locale);
+    final Map<String, String> primary =
+        document.strings[localeTag] ?? const <String, String>{};
+    final Map<String, String> fallback =
+        document.strings[document.defaultLocale] ?? const <String, String>{};
+    String text(String key) => (primary[key] ?? fallback[key] ?? '').trim();
+
+    final String question = text(survey.questionKey);
+    final List<(String, String)> options = <(String, String)>[
+      for (final PaywallExitSurveyOption option in survey.options)
+        if (text(option.labelKey) case final String label when label.isNotEmpty)
+          (option.id, label),
+    ];
+    if (question.isEmpty || options.length < 2) return null;
+    final String language = localeTag.split('-').first.toLowerCase();
+    final PaywallSdkStrings sdkStrings = PaywallSdkStrings.forLanguage(
+      PaywallSdkStrings.supportedLanguages.contains(language)
+          ? language
+          : locale.languageCode,
+    );
+    return PaywallExitSurveyModel._(
+      question: question,
+      options: List<(String, String)>.unmodifiable(options),
+      skipLabel: sdkStrings.surveySkip,
+      textDirection: PaywallRenderModel.isRtlLanguage(language)
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      palette: brightness == Brightness.dark
+          ? document.theme.dark
+          : document.theme.light,
+      cornerRadius: document.theme.cornerRadius.toDouble(),
+    );
+  }
+
+  /// Soru.
+  final String question;
+
+  /// (seçenek kimliği, metin) çiftleri, gösterim sırasıyla.
+  final List<(String, String)> options;
+
+  /// "Geç" düğmesinin metni (SDK çevirisi).
+  final String skipLabel;
+
+  /// Yazı yönü.
+  final TextDirection textDirection;
+
+  /// Renk paleti.
+  final PaywallPalette palette;
+
+  /// Köşe yarıçapı.
+  final double cornerRadius;
+}
+
 /// Paywall belgesinin cihaz ayarlarıyla çözülmüş, saf (widget içermeyen)
 /// çizim modeli.
 ///

@@ -5,6 +5,21 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For changes in the native layer, also see
 `sdks/swift/CHANGELOG.md` and `sdks/android/CHANGELOG.md`.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(pkg)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Coupon (1.5.0, contract 3.11.2): `purchaseOnWeb(pkg, couponCode?)` passes the code to the native SDK (trimmed, omitted when empty). A
+  coupon that cannot be applied opens no payment page; `MonaryoErrorCode` includes the coupon codes (`coupon_invalid`, `coupon_expired`,
+  `coupon_limit_reached`, `coupon_customer_limit`, `coupon_not_applicable`, `coupon_currency_mismatch`, `coupon_amount_too_high`,
+  `coupon_provider_unsupported`, `coupon_duration_unsupported`, `coupon_trial_unsupported`, `coupon_provider_permission`).
+- Exit survey (1.5.0, contract 7.1): `presentPaywall` opens the native paywall, so if the document has an `exitSurvey` the survey is asked on
+  iOS and Android automatically and the native SDK sends the `paywall_survey_response` event; no extra code is needed. The result is
+  returned once when the survey closes.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

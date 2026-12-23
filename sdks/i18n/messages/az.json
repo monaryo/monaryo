@@ -16,6 +16,7 @@
     "errorMessage": "Bağlantınızı yoxlayıb yenidən cəhd edin.",
     "retry": "Yenidən cəhd et",
     "close": "Bağla",
+    "surveySkip": "Keç",
     "ok": "OK",
     "statusActive": "Aktiv",
     "statusGracePeriod": "Ödəniş problemi (güzəşt müddəti)",

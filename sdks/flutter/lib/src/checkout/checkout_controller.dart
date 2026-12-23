@@ -10,6 +10,7 @@ import '../events/purchase_events.dart';
 import '../models/checkout.dart';
 import '../models/customer_info.dart';
 import '../models/json.dart';
+import 'in_app_browser.dart';
 import '../models/offerings.dart';
 import 'checkout_page.dart';
 import 'checkout_urls.dart';
@@ -99,6 +100,8 @@ class CheckoutSettings {
     this.openCheckoutUrl,
     this.pollInterval = checkoutPollInterval,
     this.pollTimeout = checkoutPollTimeout,
+    this.browser,
+    this.requestExtras,
   });
 
   /// Varsayılan açılış biçimi.
@@ -118,6 +121,13 @@ class CheckoutSettings {
 
   /// En uzun bekleme.
   final Duration pollTimeout;
+
+  /// iOS ve Android'de ödeme sayfasını uygulama içinde açan tarayıcı
+  /// (sözleşme 3.11.7); kapanınca kullanıcının vazgeçtiği anlaşılır.
+  final InAppCheckoutBrowser? browser;
+
+  /// Oturum isteğine eklenen alanlar (ör. mağaza ülkesi, sözleşme 3.11.7).
+  final Future<Map<String, Object>> Function()? requestExtras;
 }
 
 /// Sonucu bilinmeyen bir oturum açma isteğinin `Idempotency-Key` değeri bu süre
@@ -215,12 +225,17 @@ class CheckoutController {
         checkoutLocale(page == null ? _host.deviceLocale : page.language);
     final Map<String, String> buyer =
         options.buyer?.toJson() ?? const <String, String>{};
+    final Map<String, Object> extras =
+        await _settings.requestExtras?.call() ?? const <String, Object>{};
+    final String coupon = options.couponCode?.trim() ?? '';
     final Map<String, dynamic> request = <String, dynamic>{
       'productId': product.productId,
       'presentedOfferingId': package.offeringIdentifier,
       ...urls,
       if (locale != null && locale.isNotEmpty) 'locale': locale,
       if (buyer.isNotEmpty) 'buyer': buyer,
+      if (coupon.isNotEmpty) 'couponCode': coupon,
+      ...extras,
     };
     try {
       // İptal, süren ağ isteğini beklemeden sonuçlanır; istek arkada biter ve
@@ -305,7 +320,18 @@ class CheckoutController {
           );
         }
         final CheckoutPage? page = _page;
-        if (page == null) {
+        final InAppCheckoutBrowser? browser = _settings.browser;
+        if (page == null && browser != null) {
+          if (!await browser.open(url)) {
+            throw const MonaryoException(
+              code: MonaryoErrorCode.storeNotAvailable,
+              message: 'Ödeme sayfası açılamadı.',
+            );
+          }
+          // Sayfa kapandıktan sonra oturum hâlâ açıksa kullanıcı vazgeçmiştir.
+          popupAbandoned = () => browser.isClosed;
+          cleanups.add(() => unawaited(browser.close()));
+        } else if (page == null) {
           await _openExternally(url);
         } else if (popup != null) {
           if (popup.isClosed) return null;

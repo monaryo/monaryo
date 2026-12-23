@@ -4,7 +4,7 @@ import Foundation
 struct APIClient: Sendable {
     typealias Sleeper = @Sendable (_ nanoseconds: UInt64) async throws -> Void
 
-    static let sdkVersion = "1.4.2"
+    static let sdkVersion = "1.5.0"
     static let sdkHeader = "swift/\(sdkVersion)"
     static let platform: String = {
         #if os(macOS)
@@ -201,6 +201,20 @@ struct APIClient: Sendable {
         )
         response.subscriber.verification = verification
         return response.subscriber
+    }
+
+    /// Web ödeme oturumu açar (sözleşme 3.11.2). Aynı anahtarla tekrar aynı oturumu döndürdüğü için ağ hatasında yinelemek güvenlidir.
+    func createCheckout(_ body: CheckoutRequest, idempotencyKey: String) async throws -> CheckoutResponse {
+        try await perform(method: "POST", path: "/sdk/v1/checkouts", body: try encode(body), idempotencyKey: idempotencyKey)
+    }
+
+    /// Ödeme oturumunun durumu (sözleşme 3.11.3); tamamlanınca güncel abone bilgisi de döner.
+    func checkout(id: String, appUserID: String) async throws -> CheckoutResponse {
+        try await perform(
+            method: "GET",
+            path: "/sdk/v1/checkouts/\(Self.encodePathSegment(id))",
+            query: "appUserId=\(Self.encodePathSegment(appUserID))"
+        )
     }
 
     /// `GET /sdk/v1/flows/{flowId}` (sözleşme 3.13.1). Önbelleğe alınmaz.

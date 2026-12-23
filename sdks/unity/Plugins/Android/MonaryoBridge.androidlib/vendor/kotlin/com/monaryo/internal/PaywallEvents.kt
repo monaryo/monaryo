@@ -44,6 +44,8 @@ internal data class PaywallEvent(
     val placement: String? = null,
     /** Olay çıkış teklifi ekranından geliyorsa `true`. */
     val exitOffer: Boolean = false,
+    /** Yalnız `paywall_survey_response` olayında: seçilen anket seçeneğinin kimliği. */
+    val surveyOption: String? = null,
 ) : QueuedEvent {
     override fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -60,6 +62,7 @@ internal data class PaywallEvent(
         placement?.let { put("placement", it) }
         // Yalnız `true` iken yazılır: alanı tanımayan eski sunucu öteki olayları reddetmez.
         if (exitOffer) put("exitOffer", true)
+        surveyOption?.let { put("surveyOption", it) }
     }
 
     companion object {
@@ -82,6 +85,7 @@ internal data class PaywallEvent(
                 locale = json.stringOrNull("locale"),
                 placement = json.stringOrNull("placement"),
                 exitOffer = json.optBoolean("exitOffer", false),
+                surveyOption = json.stringOrNull("surveyOption"),
             )
         }
     }

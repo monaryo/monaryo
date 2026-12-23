@@ -9,6 +9,7 @@ import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.ReplacementMode
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ConsumeParams
+import com.android.billingclient.api.GetBillingConfigParams
 import com.android.billingclient.api.InAppMessageParams
 import com.android.billingclient.api.InAppMessageParams.InAppMessageCategoryId
 import com.android.billingclient.api.InAppMessageResult.InAppMessageResponseCode
@@ -178,6 +179,18 @@ internal class PlayBillingGateway(
                 client.consumeAsync(params) { result, _ -> cont.resume(result to Unit) }
             }
         }
+    }
+
+    override suspend fun storeCountry(): String? = try {
+        ensureConnected()
+        suspendCancellableCoroutine { cont ->
+            client.getBillingConfigAsync(GetBillingConfigParams.newBuilder().build()) { result, config ->
+                cont.resume(if (result.responseCode == BillingResponseCode.OK) config?.countryCode?.takeIf { it.isNotBlank() } else null)
+            }
+        }
+    } catch (e: MonaryoException) {
+        logger.debug("Mağaza ülkesi okunamadı (${e.code}).")
+        null
     }
 
     override suspend fun showInAppMessages(activity: Activity): InAppMessageResponse {

@@ -29,6 +29,8 @@ public class MonaryoPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "logIn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "logOut", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "redeemWebPurchase", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "purchaseOnWeb", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "isWebPurchaseAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setAttributes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "collectAppleAdsAttribution", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPaywallVariables", returnType: CAPPluginReturnPromise),
@@ -270,6 +272,27 @@ public class MonaryoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func redeemWebPurchase(_ call: CAPPluginCall) {
         bridgeCore.redeemWebPurchase(codeOrUrl: call.getString("codeOrUrl") ?? "", promise: CallPromise(call))
+    }
+
+    @objc func purchaseOnWeb(_ call: CAPPluginCall) {
+        guard let offering = call.getString("offeringIdentifier"), let package = call.getString("packageIdentifier") else {
+            call.reject("offeringIdentifier ve packageIdentifier zorunludur.", "product_not_available", nil, ["code": "product_not_available"])
+            return
+        }
+        bridgeCore.purchaseOnWeb(
+            offeringIdentifier: offering,
+            packageIdentifier: package,
+            couponCode: call.getString("couponCode"),
+            promise: CallPromise(call)
+        )
+    }
+
+    @objc func isWebPurchaseAvailable(_ call: CAPPluginCall) {
+        guard let offering = call.getString("offeringIdentifier"), let package = call.getString("packageIdentifier") else {
+            call.reject("offeringIdentifier ve packageIdentifier zorunludur.", "product_not_available", nil, ["code": "product_not_available"])
+            return
+        }
+        bridgeCore.isWebPurchaseAvailable(offeringIdentifier: offering, packageIdentifier: package, promise: CallPromise(call))
     }
 
     @objc func getWallet(_ call: CAPPluginCall) {

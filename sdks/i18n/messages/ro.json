@@ -16,6 +16,7 @@
     "errorMessage": "Verifică conexiunea și încearcă din nou.",
     "retry": "Încearcă din nou",
     "close": "Închide",
+    "surveySkip": "Omite",
     "ok": "OK",
     "statusActive": "Activ",
     "statusGracePeriod": "Problemă de plată (perioadă de grație)",

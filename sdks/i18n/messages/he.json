@@ -16,6 +16,7 @@
     "errorMessage": "יש לבדוק את החיבור ולנסות שוב.",
     "retry": "ניסיון חוזר",
     "close": "סגירה",
+    "surveySkip": "דילוג",
     "ok": "אישור",
     "statusActive": "פעיל",
     "statusGracePeriod": "בעיה בתשלום (תקופת חסד)",

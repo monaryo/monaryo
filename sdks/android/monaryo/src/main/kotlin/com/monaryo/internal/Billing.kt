@@ -61,6 +61,9 @@ internal interface BillingGateway {
     /** Play'in işlemle ilgili (TRANSACTIONAL) uygulama içi iletisini gösterir; ileti yoksa hemen döner. */
     suspend fun showInAppMessages(activity: Activity): InAppMessageResponse
 
+    /** Google Play mağaza ülkesi (ISO 3166-1 alfa-2, `BillingConfig.countryCode`); okunamazsa `null`. */
+    suspend fun storeCountry(): String? = null
+
     fun endConnection()
 }
 

@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
  */
 public object Monaryo {
     /** Paket sürümü. */
-    public const val SDK_VERSION: String = "1.4.2"
+    public const val SDK_VERSION: String = "1.5.0"
 
     private val lock = SynchronizedObject()
     private var client: MonaryoClient? = null
@@ -317,6 +317,27 @@ public object Monaryo {
      *   `redemption_code_expired`, `redemption_code_used` ya da `rate_limited`.
      */
     public suspend fun redeemWebPurchase(codeOrUrl: String): CustomerInfo = requireClient().redeemWebPurchase(codeOrUrl)
+
+    /**
+     * Paketin bu cihazda uygulamadan web ödemesiyle satılabileceğini söyler (sözleşme 3.11.7): paketin web ürünü var,
+     * konsolda uygulamadan web ödemesi açık ve mağaza ülkesi seçilen ülkeler arasında. "Web ile satın al" düğmesini
+     * yalnız `true` iken gösterin.
+     */
+    public suspend fun isWebPurchaseAvailable(pkg: Package): Boolean = requireClient().isWebPurchaseAvailable(pkg)
+
+    /**
+     * Paketi mağaza yerine ödeme sağlayıcınızın sayfasında satar; mağaza komisyonu ödenmez (sözleşme 3.11.7). Sayfa
+     * uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel [CustomerInfo]
+     * döner.
+     *
+     * @param couponCode Konsolda tanımlı kupon kodu (1.5.0, sözleşme 3.11.2); boşluklar kırpılır, büyük harfe çevrilmez, boşsa
+     *   gönderilmez. İndirimi ödeme sağlayıcısı uygular.
+     * @throws MonaryoException Kullanıcı ödemeden kapatırsa `purchase_cancelled`; ayar kapalıysa
+     *   `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse `web_checkout_country_not_allowed`; kupon uygulanamazsa
+     *   sunucunun `coupon_…` kodu (ödeme sayfası açılmaz); sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+     */
+    public suspend fun purchaseOnWeb(pkg: Package, couponCode: String? = null): CustomerInfo =
+        requireClient().purchaseOnWeb(pkg, couponCode)
 
     /**
      * Geçerli kullanıcının sanal para bakiyelerini sunucudan okur (sözleşme 3.10.1). Eski bakiye yanıltıcı olacağından

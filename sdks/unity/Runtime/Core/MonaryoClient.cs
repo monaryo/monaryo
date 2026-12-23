@@ -471,6 +471,23 @@ namespace MonaryoSdk
             return Remember(ModelParser.ParseCustomerInfo(await Guard(_platform.RedeemWebPurchaseAsync(code))));
         }
 
+        // MARK: - Uygulamadan web ödemesi (sözleşme 3.11.7)
+
+        public async Task<bool> IsWebPurchaseAvailableAsync(Package package)
+        {
+            if (package == null) throw new ArgumentNullException(nameof(package));
+            await ReadyAsync();
+            return await Guard(_platform.IsWebPurchaseAvailableAsync(package.OfferingIdentifier, package.Identifier));
+        }
+
+        public async Task<CustomerInfo> PurchaseOnWebAsync(Package package, string couponCode = null)
+        {
+            if (package == null) throw new ArgumentNullException(nameof(package));
+            await ReadyAsync();
+            return Remember(ModelParser.ParseCustomerInfo(
+                await Guard(_platform.PurchasePackageOnWebAsync(package.OfferingIdentifier, package.Identifier, couponCode))));
+        }
+
         // MARK: - Oyun cüzdanı (sözleşme 3.10)
 
         public async Task<Wallet> GetWalletAsync()

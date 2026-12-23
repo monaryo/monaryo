@@ -17,7 +17,7 @@ and every transaction is verified on the Monaryo server. The SDK follows the `co
 
 ```yaml
 dependencies:
-  monaryo_flutter: ^1.4.2
+  monaryo_flutter: ^1.5.0
 ```
 
 In the iOS project, `ios/Podfile` must contain `platform :ios, '15.0'`.
@@ -175,6 +175,29 @@ MonaryoCustomerCenter(
 If it is not given, the Customer Center does not open the App Store or Google Play page for a web subscription; it explains
 that the subscription was purchased on the web and where to manage it.
 
+## In-app web checkout (1.5.0)
+
+Sell a package through your own payment provider (Stripe, Paddle, iyzico) instead of the store and skip the store commission.
+In the console turn on **Web payments → Settings → In-app web checkout** and pick the countries (an empty list means every
+country).
+
+```dart
+if (await Monaryo.instance.isWebPurchaseAvailable(package)) {
+  // Show the "Buy on the web" button
+  final CustomerInfo info = await Monaryo.instance.purchaseOnWeb(package);
+}
+```
+
+- The page opens inside the app (Safari view on iOS, Custom Tab on Android); once paid the up-to-date `CustomerInfo` is returned.
+- Coupon: `purchaseOnWeb(package, couponCode: 'SPRING20')` (on Flutter web and desktop `purchase(package, options: PurchaseOptions(couponCode: 'SPRING20'))`).
+  The code must be defined in the console; whitespace is trimmed, the case is kept and an empty code is not sent. If the coupon
+  cannot be applied no session is opened and a `MonaryoException` with the server's `coupon_…` code (`coupon_provider_unsupported`,
+  `coupon_duration_unsupported`, `coupon_trial_unsupported`…) is thrown.
+- Closed without paying: `purchase_cancelled`; setting off: `web_checkout_not_allowed`; storefront country not selected:
+  `web_checkout_country_not_allowed`; the provider did not complete the payment: `checkout_failed`.
+- Store rules differ by country (for example the App Store allows external links in the US). Choosing where to offer it is your
+  responsibility.
+
 ## Web purchase link (redemption code)
 
 A buyer who pays through a purchase link without an identity sees a single-use code and a button that opens your app on the payment result
@@ -310,6 +333,13 @@ MonaryoPaywall(
 - **Exit offer**: when the user closes without a purchase (close button; the back button too on Android), a second screen replaces
   the paywall once, within the frequency chosen in the console. `onDismiss` is called when the second screen is closed. The iOS
   swipe-back gesture is not blocked; a paywall closed that way shows no exit offer.
+- **Exit survey** (1.5.0): when the document has an `exitSurvey` and the user closes without a purchase, a "why?" question is asked in
+  a bottom sheet (`showModalBottomSheet`). If an exit offer is due it comes first; the survey is asked only when that is also closed
+  without a purchase. The frequency (`session`: once since the app started; `days`: once per that many days on the device) and the
+  sample rate (`sampleRate`, 100 percent when omitted) are applied on the device. The chosen answer is sent as a
+  `paywall_survey_response` event (`surveyOption`); "Skip" sends nothing. `onDismiss` is called once after the survey closes. The
+  question and options come from the document's strings, "Skip" from the SDK's 30 languages; the sheet is mirrored in right-to-left
+  languages.
 
 ### Paywall events
 
@@ -453,7 +483,7 @@ guessed from the device. **There is no Amazon Appstore on iOS or the web.** On o
 
    ```yaml
    dependencies:
-     monaryo_flutter_amazon: ^1.4.2
+     monaryo_flutter_amazon: ^1.5.0
    ```
 2. Add this to `android/gradle.properties`. Without it nothing from Amazon enters the package:
 
@@ -616,6 +646,9 @@ await showMonaryoCustomerCenter(
 // or as a page: MonaryoCustomerCenter(options: ..., onOpenUrl: ...)
 ```
 
+- **Refund screen** (1.5.0): on iOS a refund for an Apple purchase is requested in StoreKit's in-app refund sheet
+  (`beginRefundRequest`, iOS 15+); if it cannot be shown (macOS, before iOS 15, transaction not found, StoreKit error) Apple's refund
+  page (`https://reportaproblem.apple.com/`) opens. The same sheet can be opened with `Monaryo.beginRefundRequest(productId)`.
 - **Cancel and refund flow** (1.4.0): when turned on in the console (Purchase Setup → Customer center), **Cancel subscription** and **Request a refund** show an optional reason survey, an offer that fits the reason and the store's screen. The customer can go straight to the store at every step; if the settings cannot be read within 3 seconds the store opens without waiting. `onOpenUrl` is required to open the pages. A Google offer is shown only for the user's own product, and a plan change on Google only when the base plan is given (`product:basePlan`).
 - Active and past subscriptions (status, renewal/expiry date, store, Sandbox/Test badge), and empty, loading and
   error (try again) states. Texts are available in 30 languages (English in unlisted ones; can be overridden with `CustomerCenterStrings.copyWith`);
@@ -632,7 +665,7 @@ await showMonaryoCustomerCenter(
 | Topic | Behavior |
 |---|---|
 | Key | `mpk_` is required; `msk_` is rejected with a `secret_key_not_allowed` error. |
-| Headers | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.4.2`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `Idempotency-Key` on `POST` requests. |
+| Headers | `Authorization: Bearer`, `X-Monaryo-SDK: flutter/1.5.0`, `X-Monaryo-Platform: ios\|android\|web\|macos\|windows\|linux`; `Idempotency-Key` on `POST` requests. |
 | Retries | At most 3 attempts with exponential backoff on `429`, `502`, `503`, `504` and network errors; other `4xx` responses are not retried. The timeout is 15 s. |
 | Anonymous identity | `$anon:<uuid-v4>` is stored persistently in `shared_preferences`. |
 | Cache | `CustomerInfo` is stored on the device per user and is valid for 5 min. On a network error and on `429`/`5xx`, the expired cache is returned. |
@@ -754,9 +787,13 @@ App Tracking Transparency permission.
 - Apple promotional offers require iOS 17.4+ / macOS 14.4+: `in_app_purchase_storekit` 0.4.13 does not pass the offer to StoreKit on older
   versions, so the SDK returns `offer_not_supported` (so that the offer is not silently skipped and the full price
   charged). Win-back offers require iOS 18+.
-- StoreKit's in-app refund screen (`beginRefundRequest`) is not available: `in_app_purchase_storekit` does not expose this API. When the refund
-  flow is turned on in the console, refunds are requested on Apple's web page.
-- Play in-app messages (`showInAppMessages`) are not available: `in_app_purchase_android` does not expose this API. On iOS StoreKit shows its messages itself;
+- Since 1.5.0 StoreKit's in-app refund sheet (`beginRefundRequest`) is opened by the Monaryo plugin's iOS code (iOS 15+); on macOS and
+  older iOS refunds are requested on Apple's web page.
+- Since 1.5.0 Play in-app messages are shown with `Monaryo.showInAppMessages()`: the plugin's Android code calls Play Billing's
+  `showInAppMessages` for transactional messages on the current activity. If the user fixes their payment method the result has
+  `subscriptionStatusUpdated: true` and the customer info is refreshed in the background. Without an activity it throws
+  `presentation_unavailable`, when Play cannot be reached `store_error`; it does nothing on the web, desktop, Test Store and Amazon.
+  On iOS the same method shows the held App Store messages. On iOS StoreKit shows its messages itself;
   since 1.4.2 `Monaryo.deferStoreMessages()` holds them back and `Monaryo.showStoreMessages()` shows them at a suitable moment (iOS 16+,
   no need to wait for `configure`; does nothing outside iOS).
   The in-app App Store subscription management sheet (`showManageSubscriptions`) comes with version 0.4.14 of the plugin and

@@ -19,9 +19,11 @@ public struct PaywallDocument: Sendable, Codable, Equatable {
     public let visibility: [PaywallVisibility?]
     /// Özel değişkenler: ad → varsayılan metnin anahtarı. Metinlerde `{{custom.ad}}` olarak kullanılır.
     public let variables: [String: String]
+    /// Satın almadan kapatınca sorulan çıkış anketi (SDK 1.5.0); tanımlı değilse ya da biçimi bozuksa `nil`.
+    public let exitSurvey: PaywallExitSurvey?
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, defaultLocale, closeButton, strings, theme, components, variables
+        case schemaVersion, defaultLocale, closeButton, strings, theme, components, variables, exitSurvey
     }
 
     private struct Variable: Codable {
@@ -65,7 +67,8 @@ public struct PaywallDocument: Sendable, Codable, Equatable {
         theme: PaywallTheme,
         components: [PaywallComponent],
         visibility: [PaywallVisibility?] = [],
-        variables: [String: String] = [:]
+        variables: [String: String] = [:],
+        exitSurvey: PaywallExitSurvey? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.defaultLocale = defaultLocale
@@ -75,6 +78,7 @@ public struct PaywallDocument: Sendable, Codable, Equatable {
         self.components = components
         self.visibility = components.indices.map { $0 < visibility.count ? visibility[$0] : nil }
         self.variables = variables
+        self.exitSurvey = exitSurvey
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,6 +94,8 @@ public struct PaywallDocument: Sendable, Codable, Equatable {
         variables = (try c.decodeIfPresent([String: Variable].self, forKey: .variables) ?? [:])
             .filter { PaywallVariables.isValidName($0.key) }
             .mapValues(\.defaultKey)
+        // Bozuk anket paywall'u engellemez; yalnız anket sorulmaz.
+        exitSurvey = (try? c.decodeIfPresent(PaywallExitSurvey.self, forKey: .exitSurvey)) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -101,6 +107,7 @@ public struct PaywallDocument: Sendable, Codable, Equatable {
         try c.encode(theme, forKey: .theme)
         try c.encode(zip(components, visibility).map(ConditionalComponent.init), forKey: .components)
         if !variables.isEmpty { try c.encode(variables.mapValues(Variable.init), forKey: .variables) }
+        try c.encodeIfPresent(exitSurvey, forKey: .exitSurvey)
     }
 
     /// Belgeyi çözer. Şema sürümü desteklenenden büyükse belge çözülmeye çalışılmadan

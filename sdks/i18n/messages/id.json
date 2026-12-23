@@ -16,6 +16,7 @@
     "errorMessage": "Periksa koneksi Anda, lalu coba lagi.",
     "retry": "Coba lagi",
     "close": "Tutup",
+    "surveySkip": "Lewati",
     "ok": "OKE",
     "statusActive": "Aktif",
     "statusGracePeriod": "Masalah pembayaran (masa tenggang)",

@@ -281,6 +281,22 @@ final class MonaryoKMPCore: @unchecked Sendable {
         }
     }
 
+    func purchaseOnWeb(offeringIdentifier: String, packageIdentifier: String, couponCode: String?, promise: MonaryoKMPPromise) {
+        run(promise) { [weak self] monaryo in
+            guard let self else { throw CancellationError() }
+            let package = try await self.resolvePackage(monaryo, offering: offeringIdentifier, identifier: packageIdentifier)
+            return .string(try MonaryoKMPJSON.string(from: try MonaryoKMPJSON.customerInfoObject(try await monaryo.purchaseOnWeb(package: package, couponCode: couponCode))))
+        }
+    }
+
+    func isWebPurchaseAvailable(offeringIdentifier: String, packageIdentifier: String, promise: MonaryoKMPPromise) {
+        run(promise) { [weak self] monaryo in
+            guard let self else { throw CancellationError() }
+            let package = try await self.resolvePackage(monaryo, offering: offeringIdentifier, identifier: packageIdentifier)
+            return .bool(await monaryo.isWebPurchaseAvailable(package: package))
+        }
+    }
+
     // MARK: - Abone bilgisi, teklifler, satın alma
 
     func getCustomerInfo(forceRefresh: Bool, promise: MonaryoKMPPromise) {

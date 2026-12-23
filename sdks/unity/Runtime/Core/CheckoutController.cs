@@ -187,6 +187,7 @@ namespace MonaryoSdk
             if (!string.IsNullOrEmpty(locale)) body["locale"] = locale;
             var buyer = options.Buyer?.ToContractObject();
             if (buyer != null) body["buyer"] = buyer;
+            if (!string.IsNullOrWhiteSpace(options.CouponCode)) body["couponCode"] = options.CouponCode.Trim();
 
             _active?.Cancel();
             _lastResume = null;

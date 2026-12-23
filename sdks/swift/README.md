@@ -7,7 +7,7 @@ Monaryo abonelik ve uygulama içi satın alma altyapısının iOS ve macOS SDK's
 - Platformlar: iOS 15+, macOS 12+
 - Swift 6.0+ (Xcode 16+)
 - Sözleşme: `contracts/sdk-v1.md`
-- Sürüm: 1.4.2 (değişiklikler ve geçiş notları: [CHANGELOG.md](CHANGELOG.md)).
+- Sürüm: 1.5.0 (değişiklikler ve geçiş notları: [CHANGELOG.md](CHANGELOG.md)).
 
 ## Kurulum (Swift Package Manager)
 
@@ -20,7 +20,7 @@ Monaryo abonelik ve uygulama içi satın alma altyapısının iOS ve macOS SDK's
 
 ```swift
 dependencies: [
-    .package(url: "<MonaryoSwift deposunun adresi>", from: "1.4.2"),
+    .package(url: "<MonaryoSwift deposunun adresi>", from: "1.5.0"),
 ],
 targets: [
     .target(
@@ -155,6 +155,7 @@ present(controller, animated: true)
 - Geri sayım, video, karusel ve plan sekmeleri (1.4.0): süreli sayaç ilk gösterimde başlar, cihazda saklanır ve bitince yeniden başlamaz; belge öyle isterse paketler, satın alma ve olaylar başka bir teklife geçer. Sessiz video kendiliğinden başlar; sesli video, "Hareketi Azalt" ve Düşük Veri Modu kullanıcının dokunmasını bekler, oynatılamayan videonun kapağı kalır. Karusel, kullanıcı dokununca, "Hareketi Azalt" ve VoiceOver açıkken kendiliğinden ilerlemez.
 - Görünürlük koşulları (1.4.0): bileşenler denemeye, pakete, sekmeye, platforma (`ios`, `macos`), dile, ülkeye (teklif isteğinde gönderilen), geri sayıma ve özel değişkenlere göre gizlenebilir. Tanınmayan bileşen atlanır, tanınmayan koşul sağlanmamış sayılır.
 - Çıkış teklifi (1.4.0): konsolda tanımlandıysa kullanıcı kapatma düğmesiyle satın almadan çıkınca paywall yerinde ikinci ekranla değişir; `onDismiss` o ekran kapanınca çağrılır. Sıklık sınırı cihazda tutulur, ikinci ekranın olayları `exitOffer: true` taşır. Satın alma ya da hak açan geri yüklemeden sonra ve sayfa aşağı kaydırılarak kapatılınca gösterilmez.
+- Çıkış anketi (1.5.0): belgede `exitSurvey` varsa kullanıcı satın almadan kapatınca "neden?" sorusu alt sayfa olarak açılır; çıkış teklifi varsa önce o gösterilir, anket o da satın alınmadan kapanınca sorulur. Sıklık (`session` / `days`) ve örnekleme oranı (`sampleRate`) cihazda uygulanır. Seçilen yanıt `paywall_survey_response` olayıyla (`surveyOption`) gönderilir, "Geç" olay üretmez; `onDismiss` anket kapanınca bir kez çağrılır. Soru ve seçenekler belgenin metinlerinden, "Geç" SDK'nın 30 dilinden gelir; seçenekler VoiceOver'da düğmedir, odak soruya gelir, sağdan sola dillerde aynalanır.
 - Olaylar: paywall görününce `paywall_impression`, satın almadan kapatılınca `paywall_close`, CTA'ya basılınca `purchase_started` `POST /sdk/v1/events` ile gönderilir. Ağ yoksa olaylar cihazda kuyruğa alınır (en çok 100; dolunca en eskisi düşer) ve ağ gelince aynı kimlikle yeniden gönderilir.
 - `offerings()` isteğe cihaz bölgesini (`country`) ve uygulama sürümünü (`appVersion`) ekler; deney ataması bunlara göre yapılır (`offerings.experiment`). Son başarılı yanıt paywall belgesiyle birlikte saklanır; ağ yoksa teklifler ve paywall önbellekten gelir.
 
@@ -241,6 +242,27 @@ print(result.created) // Bu kimlikle yeni abone oluştu mu?
 // Çıkış: yeni bir anonim kimlik üretilir
 try await Monaryo.shared.logOut()
 ```
+
+### Uygulamadan web ödemesi (1.5.0)
+
+Paketi mağaza yerine kendi ödeme sağlayıcınızda (Stripe, Paddle, iyzico) satarak mağaza komisyonunu ödemezsiniz. Konsolda
+**Web ödemeleri → Ayarlar → Uygulamadan web ödemesi**'ni açın ve sunulacak ülkeleri seçin (boş liste: her ülke).
+
+```swift
+if await Monaryo.shared.isWebPurchaseAvailable(package: package) {
+    // "Web ile satın al" düğmesini gösterin
+    let info = try await Monaryo.shared.purchaseOnWeb(package: package)
+    // Kuponla: try await Monaryo.shared.purchaseOnWeb(package: package, couponCode: "YAZ25")
+}
+```
+
+- Sayfa uygulama içinde açılır (iOS'ta Safari görünümü, Android'de Custom Tab); ödeme tamamlanınca güncel `CustomerInfo` döner.
+- Ödemeden kapatılırsa `purchase_cancelled`; ayar kapalıysa `web_checkout_not_allowed`; mağaza ülkesi seçilmemişse
+  `web_checkout_country_not_allowed`; sağlayıcı ödemeyi tamamlamazsa `checkout_failed`.
+- Kupon (1.5.0): `couponCode` konsolda tanımlı kodu sağlayıcıya iletir; boşluklar kırpılır, büyük harfe çevrilmez. Uygulanamayan kupon
+  ödeme sayfasını açmaz ve `coupon_…` koduyla (`coupon_invalid`, `coupon_expired`, `coupon_not_applicable`…) hata döner.
+- Mağaza kuralları ülkeye göre değişir (ör. ABD'de App Store dış bağlantıya izin verir). Hangi ülkelerde sunacağınız sizin
+  sorumluluğunuzdadır.
 
 ### Web satın alma bağlantısı (kullanma kodu)
 

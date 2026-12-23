@@ -20,7 +20,10 @@ enum PaywallEventType {
   paywallClose('paywall_close'),
 
   /// CTA ile mağaza satın alma akışı başladı; `packageId` zorunludur.
-  purchaseStarted('purchase_started');
+  purchaseStarted('purchase_started'),
+
+  /// Çıkış anketinde seçenek seçildi; `surveyOption` zorunludur.
+  paywallSurveyResponse('paywall_survey_response');
 
   const PaywallEventType(this.wireName);
 
@@ -53,6 +56,7 @@ class PaywallEvent implements SdkEvent {
     this.locale,
     this.placement,
     this.exitOffer = false,
+    this.surveyOption,
   });
 
   /// Kalıcı kuyruktaki JSON'dan çözer; bozuk kayıtta `null` döner.
@@ -95,6 +99,7 @@ class PaywallEvent implements SdkEvent {
       locale: optional('locale'),
       placement: optional('placement'),
       exitOffer: value['exitOffer'] == true,
+      surveyOption: optional('surveyOption'),
     );
   }
 
@@ -139,6 +144,10 @@ class PaywallEvent implements SdkEvent {
   /// Olay çıkış teklifi ekranından geliyorsa `true`.
   final bool exitOffer;
 
+  /// Çıkış anketinde seçilen seçeneğin kimliği; yalnız
+  /// [PaywallEventType.paywallSurveyResponse] olayında bulunur.
+  final String? surveyOption;
+
   /// API gövdesindeki biçim.
   @override
   Map<String, Object> toJson() => <String, Object>{
@@ -155,6 +164,8 @@ class PaywallEvent implements SdkEvent {
     'locale': ?locale,
     'placement': ?placement,
     if (exitOffer) 'exitOffer': true,
+    if (type == PaywallEventType.paywallSurveyResponse)
+      'surveyOption': ?surveyOption,
   };
 }
 

@@ -158,6 +158,14 @@ internal object AndroidNativeBridge : NativeBridge {
             "redeemWebPurchase" -> run(requestId) {
                 text(BridgeJson.customerInfo(it.redeemWebPurchase(args.string("codeOrUrl").orEmpty())))
             }
+            "purchaseOnWeb" -> withPackage(requestId, args) { instance, pkg ->
+                val activity = AndroidRuntime.currentActivity
+                    ?: throw BridgeFailure(NativeMonaryoException.STORE_PROBLEM, "Web ödemesi için etkin bir Activity yok.")
+                text(BridgeJson.customerInfo(instance.purchaseOnWeb(activity, pkg, args.string("couponCode"))))
+            }
+            "isWebPurchaseAvailable" -> withPackage(requestId, args) { instance, pkg ->
+                JsonPrimitive(instance.isWebPurchaseAvailable(pkg))
+            }
             "getWallet" -> run(requestId) { text(BridgeJson.wallet(it.getWallet())) }
             "getWalletTransactions" -> run(requestId) { instance ->
                 text(
@@ -267,6 +275,20 @@ internal object AndroidNativeBridge : NativeBridge {
             val result = if (offer == null) instance.purchase(activity, pkg) else instance.purchase(activity, pkg, offer)
             text(BridgeJson.purchaseResult(result, pkg))
         }
+    }
+
+    /** Paket kimliklerini doğrular, paketi yerel teklif listesinden bulur ve işlemi yürütür. */
+    private fun withPackage(requestId: Int, args: JsonObject, operation: suspend (Monaryo, Package) -> JsonElement) {
+        val offeringIdentifier = args.string("offeringIdentifier")
+        val packageIdentifier = args.string("packageIdentifier")
+        if (offeringIdentifier == null || packageIdentifier == null) {
+            fail(
+                requestId,
+                BridgeFailure(NativeMonaryoException.PRODUCT_NOT_AVAILABLE, "offeringIdentifier ve packageIdentifier zorunludur."),
+            )
+            return
+        }
+        run(requestId) { instance -> operation(instance, findPackage(instance, offeringIdentifier, packageIdentifier)) }
     }
 
     /** Teklifleri okur ve paketlerin sonradan bulunabilmesi için saklar. */

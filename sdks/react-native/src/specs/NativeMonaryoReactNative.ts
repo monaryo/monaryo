@@ -89,6 +89,10 @@ export interface Spec extends TurboModule {
   logOut(): Promise<string>;
   /** JSON: CustomerInfo (sözleşme 3.16) */
   redeemWebPurchase(codeOrUrl: string): Promise<string>;
+  /** Uygulamadan web ödemesi (sözleşme 3.11.7); `couponCode` isteğe bağlı kupon (1.5.0). Çıktı JSON: CustomerInfo. */
+  purchaseOnWeb(offeringIdentifier: string, packageIdentifier: string, couponCode: string | null): Promise<string>;
+  /** Paket bu cihazda web ödemesiyle satılabilir mi (sözleşme 3.11.7). */
+  isWebPurchaseAvailable(offeringIdentifier: string, packageIdentifier: string): Promise<boolean>;
   /** JSON: { appUserId, balances, verification } (sözleşme 3.10.1) */
   getWallet(): Promise<string>;
   /** Girdi JSON: { currency, limit, cursor } (verilmeyen `null`); çıktı JSON: { transactions, nextCursor?, verification } */

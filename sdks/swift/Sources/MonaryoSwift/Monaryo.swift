@@ -377,8 +377,15 @@ public final class Monaryo: Sendable {
     /// Olay önce cihazda saklanır; ağ yoksa sonra aynı kimlikle yeniden gönderilir. Teklifte paywall yoksa olay üretilmez.
     ///
     /// - Parameter packageID: `.purchaseStarted` için zorunlu paket kimliği.
-    /// - Throws: `.purchaseStarted` olayında `packageID` yoksa `client` hatası `validation_failed`.
+    /// - Throws: `.purchaseStarted` olayında `packageID` yoksa `client` hatası `validation_failed`. `.surveyResponse`
+    ///   seçenek kimliği taşıması gerektiğinden yalnız `PaywallView`'un çıkış anketi gönderir; burada `validation_failed` döner.
     public func trackPaywallEvent(_ type: PaywallEventType, offering: Offering, packageID: String? = nil) async throws {
+        if type == .surveyResponse {
+            throw MonaryoError.client(.init(
+                code: .validationFailed,
+                message: "paywall_survey_response olayını çıkış anketi gönderir; surveyOption zorunludur."
+            ))
+        }
         if type == .purchaseStarted, packageID?.isEmpty ?? true {
             throw MonaryoError.client(.init(
                 code: .validationFailed,
@@ -405,6 +412,30 @@ public final class Monaryo: Sendable {
     @discardableResult
     public func purchase(package: Package) async throws -> PurchaseResult {
         try await core.purchase(package: package)
+    }
+
+    /// Paketin bu cihazda uygulamadan web ödemesiyle satılabileceğini söyler (sözleşme 3.11.7): paketin web ürünü var,
+    /// konsolda uygulamadan web ödemesi açık ve App Store mağaza ülkesi seçilen ülkeler arasında. Web ile satın al
+    /// düğmesini yalnız `true` iken gösterin.
+    public func isWebPurchaseAvailable(package: Package) async -> Bool {
+        await core.isWebPurchaseAvailable(package: package)
+    }
+
+    /// Paketi App Store yerine ödeme sağlayıcınızın sayfasında satar (sözleşme 3.11.7); mağaza komisyonu ödenmez.
+    ///
+    /// Sayfa uygulama içinde (`SFSafariViewController`) açılır; ödeme tamamlanınca kapanır ve güncel `CustomerInfo`
+    /// döner. App Store kuralları ülkeye göre değişir; hangi ülkelerde sunulacağını konsolda siz seçersiniz.
+    ///
+    /// - Parameters:
+    ///   - package: Satılacak paket; web ürünü olmalıdır (`Package.webProduct`).
+    ///   - couponCode: Konsolda tanımlı kupon kodu (sözleşme 3.11.2). Baştaki ve sondaki boşluklar kırpılır, büyük harfe
+    ///     çevrilmez; boşsa gönderilmez. İndirimi ödeme sağlayıcısı uygular.
+    /// - Throws: Kullanıcı sayfayı ödemeden kapatırsa `MonaryoError.purchaseCancelled`; ayar kapalıysa ya da ülke
+    ///   listede değilse sunucu hatası `web_checkout_not_allowed` / `web_checkout_country_not_allowed`. Kupon
+    ///   uygulanamazsa ödeme sayfası açılmaz ve sunucunun `coupon_…` kodu (`coupon_invalid`, `coupon_expired`…) döner.
+    @discardableResult
+    public func purchaseOnWeb(package: Package, couponCode: String? = nil) async throws -> CustomerInfo {
+        try await core.purchaseOnWeb(package: package, couponCode: couponCode)
     }
 
     /// Etkin aboneliği başka bir plana geçirir (yükseltme ya da düşürme).

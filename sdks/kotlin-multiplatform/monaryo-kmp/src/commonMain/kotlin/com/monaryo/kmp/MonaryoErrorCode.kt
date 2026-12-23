@@ -62,6 +62,49 @@ public object MonaryoErrorCode {
     /** Web satın alması başka bir kullanıcıya bağlanmış (409). */
     public const val REDEMPTION_CODE_USED: String = "redemption_code_used"
 
+    /** Uygulamadan web ödemesi bu uygulamada kapalı (sözleşme 3.11.7). */
+    public const val WEB_CHECKOUT_NOT_ALLOWED: String = "web_checkout_not_allowed"
+
+    /** Uygulamadan web ödemesi bu mağaza ülkesinde kapalı (sözleşme 3.11.7). */
+    public const val WEB_CHECKOUT_COUNTRY_NOT_ALLOWED: String = "web_checkout_country_not_allowed"
+
+    /** Web ödemesi sağlayıcıda tamamlanmadı (sözleşme 3.11.5). */
+    public const val CHECKOUT_FAILED: String = "checkout_failed"
+
+    // Web ödemesi kupon hataları (sözleşme bölüm 1 ve 3.11.2, 1.5.0); kupon uygulanamazsa ödeme oturumu açılmaz.
+    /** Kupon yok ya da kapalı. */
+    public const val COUPON_INVALID: String = "coupon_invalid"
+
+    /** Kupon geçerlilik aralığının dışında. */
+    public const val COUPON_EXPIRED: String = "coupon_expired"
+
+    /** Kuponun toplam kullanım sınırı doldu. */
+    public const val COUPON_LIMIT_REACHED: String = "coupon_limit_reached"
+
+    /** Kuponun kişi başı kullanım sınırı doldu. */
+    public const val COUPON_CUSTOMER_LIMIT: String = "coupon_customer_limit"
+
+    /** Kupon bu ürüne uygulanamaz. */
+    public const val COUPON_NOT_APPLICABLE: String = "coupon_not_applicable"
+
+    /** Kuponun para birimi ürününkiyle uyuşmuyor. */
+    public const val COUPON_CURRENCY_MISMATCH: String = "coupon_currency_mismatch"
+
+    /** Kuponun indirim tutarı ürün fiyatını aşıyor. */
+    public const val COUPON_AMOUNT_TOO_HIGH: String = "coupon_amount_too_high"
+
+    /** Ödeme sağlayıcısı bu üründe indirimi desteklemiyor (ör. iyzico aboneliği). */
+    public const val COUPON_PROVIDER_UNSUPPORTED: String = "coupon_provider_unsupported"
+
+    /** Çok dönemli indirim bu planda uygulanamaz (Stripe yalnız aylık ve yıllık planda uygular). */
+    public const val COUPON_DURATION_UNSUPPORTED: String = "coupon_duration_unsupported"
+
+    /** Denemeli planda yalnız sürekli indirim kabul edilir. */
+    public const val COUPON_TRIAL_UNSUPPORTED: String = "coupon_trial_unsupported"
+
+    /** Stripe anahtarının kupon yazma izni yok (409). */
+    public const val COUPON_PROVIDER_PERMISSION: String = "coupon_provider_permission"
+
     // İstemci kodları.
     public const val CONFIGURATION_ERROR: String = "configuration_error"
     public const val SECRET_KEY_NOT_ALLOWED: String = "secret_key_not_allowed"
@@ -126,6 +169,10 @@ public object MonaryoErrorCode {
         PAYWALL_NO_PACKAGES, UNSUPPORTED_PAYWALL_SCHEMA, INVALID_PAYWALL, INSUFFICIENT_BALANCE, IDEMPOTENCY_KEY_REUSED,
         CLIENT_SPEND_DISABLED, CURRENCY_NOT_FOUND, BALANCE_LIMIT_EXCEEDED, FLOW_NOT_FOUND,
         REDEMPTION_CODE_INVALID, REDEMPTION_CODE_EXPIRED, REDEMPTION_CODE_USED,
+        WEB_CHECKOUT_NOT_ALLOWED, WEB_CHECKOUT_COUNTRY_NOT_ALLOWED, CHECKOUT_FAILED,
+        COUPON_INVALID, COUPON_EXPIRED, COUPON_LIMIT_REACHED, COUPON_CUSTOMER_LIMIT, COUPON_NOT_APPLICABLE,
+        COUPON_CURRENCY_MISMATCH, COUPON_AMOUNT_TOO_HIGH, COUPON_PROVIDER_UNSUPPORTED, COUPON_DURATION_UNSUPPORTED,
+        COUPON_TRIAL_UNSUPPORTED, COUPON_PROVIDER_PERMISSION,
     )
 
     /** Yerel SDK'ların farklı adlandırdığı kodların tek tip karşılıkları (solda yerel kod). */

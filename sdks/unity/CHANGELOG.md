@@ -4,6 +4,21 @@ Monaryo Unity SDK'sındaki (`com.monaryo.unity`) önemli değişiklikler bu dosy
 Biçim [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) kurallarını izler; sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) ile numaralandırılır.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Uygulamadan web ödemesi (sözleşme 3.11.7): `IsWebPurchaseAvailableAsync(package)`, `PurchaseOnWebAsync(package)`. Paket mağaza yerine ödeme sağlayıcısının sayfasında, uygulama içinde
+  satılır; konsoldaki ayar ve ülke listesine uyulur. Yeni hata kodları: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Kupon (1.5.0, sözleşme 3.11.2): `PurchaseOnWebAsync(package, couponCode)` kodu yerel SDK'ya iletir; Editor, masaüstü ve WebGL'deki web ödemesinde
+  `PurchaseOptions.CouponCode` ödeme oturumu isteğine eklenir. Boşluklar kırpılır, boşsa gönderilmez. Uygulanamayan kupon ödeme sayfasını açmaz;
+  `MonaryoErrorCode` kupon kodlarını içerir (`CouponInvalid`, `CouponExpired`, `CouponLimitReached`, `CouponCustomerLimit`,
+  `CouponNotApplicable`, `CouponCurrencyMismatch`, `CouponAmountTooHigh`, `CouponProviderUnsupported`, `CouponDurationUnsupported`,
+  `CouponTrialUnsupported`, `CouponProviderPermission`).
+- Çıkış anketi (1.5.0, sözleşme 7.1): `PresentPaywallAsync` iOS ve Android'de yerel paywall'u açtığı için belgede `exitSurvey` varsa anket kendiliğinden
+  sorulur ve `paywall_survey_response` olayı yerel SDK'dan gönderilir; ek kod gerekmez. Sonuç anket kapanınca bir kez döner.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

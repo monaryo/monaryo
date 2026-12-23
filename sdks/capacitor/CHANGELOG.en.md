@@ -4,6 +4,23 @@ Notable changes to the `@monaryo/capacitor` package are recorded in this file.
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(pkg)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Coupon (1.5.0, contract 3.11.2): `purchaseOnWeb(pkg, couponCode?)` passes the code to the native SDK, and on the web to `@monaryo/sdk`;
+  on the web `purchasePackage(pkg, { web: { couponCode } })` works too (`WebCheckoutOptions.couponCode`). Whitespace is trimmed and an empty
+  code is not sent. A coupon that cannot be applied opens no payment page; `MonaryoErrorCode` includes the coupon codes (`coupon_invalid`,
+  `coupon_expired`, `coupon_limit_reached`, `coupon_customer_limit`, `coupon_not_applicable`, `coupon_currency_mismatch`,
+  `coupon_amount_too_high`, `coupon_provider_unsupported`, `coupon_duration_unsupported`, `coupon_trial_unsupported`,
+  `coupon_provider_permission`).
+- Exit survey (1.5.0, contract 7.1): `presentPaywall` opens the native paywall on iOS and Android and the `@monaryo/sdk` paywall on the web,
+  so if the document has an `exitSurvey` the survey is asked automatically and the `paywall_survey_response` event is sent; no extra code
+  is needed. The result is returned once when the survey closes.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

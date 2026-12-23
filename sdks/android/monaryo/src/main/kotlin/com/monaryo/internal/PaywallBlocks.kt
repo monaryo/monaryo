@@ -1,5 +1,6 @@
 package com.monaryo.internal
 
+import androidx.compose.ui.unit.LayoutDirection
 import com.monaryo.CountdownEnd
 import com.monaryo.CountdownSchedule
 import com.monaryo.Offering
@@ -10,12 +11,15 @@ import com.monaryo.PaywallCondition
 import com.monaryo.PaywallDocument
 import com.monaryo.PaywallExitOffer
 import com.monaryo.PaywallExitOfferFrequency
+import com.monaryo.PaywallExitSurvey
+import com.monaryo.PaywallPalette
 import com.monaryo.PaywallVisibility
 import java.util.Collections
 import java.util.Locale
+import kotlin.random.Random
 
 // Paywall'un çizimden bağımsız davranışları (contracts/paywall-v1.json, SDK 1.4.0): geri sayım, koşullu görünürlük, özel
-// değişkenler ve çıkış teklifi sıklığı. Kurallar ve saklama anahtarları JS SDK'sındaki paywall-blocks.ts ile aynıdır.
+// değişkenler, çıkış teklifi ve çıkış anketi (1.5.0) sıklığı. Kurallar ve saklama anahtarları JS SDK'sındaki paywall-blocks.ts ile aynıdır.
 
 internal data class CountdownState(val remainingSeconds: Long, val ended: Boolean, val millisToNextTick: Long) {
     companion object {
@@ -35,9 +39,18 @@ internal data class CountdownState(val remainingSeconds: Long, val ended: Boolea
 internal fun PaywallDocument.countdown(): PaywallComponent.Countdown? =
     components.firstNotNullOfOrNull { it as? PaywallComponent.Countdown }
 
-/** Geri sayım başlangıcı ve çıkış teklifi gösterimi cihazda, oturum sınırı bellekte tutulur. */
-internal class PaywallStateStore(private val store: KeyValueStore, private val clock: () -> Long) {
+/**
+ * Geri sayım başlangıcı, çıkış teklifi ve çıkış anketi gösterimi cihazda, oturum sınırı bellekte tutulur.
+ *
+ * @param random `0 until n` aralığında rastgele sayı; anketin `sampleRate` örneklemesi için (testlerde sabitlenir).
+ */
+internal class PaywallStateStore(
+    private val store: KeyValueStore,
+    private val clock: () -> Long,
+    private val random: (Int) -> Int = { Random.nextInt(it) },
+) {
     private val exitOffersThisSession: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    private val exitSurveysThisSession: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     /**
      * Sayacın anlık durumu. Süreli sayacın başlangıcı ilk çağrıda yazılır; bitince "bitti" işareti yazılır ve cihaz saati
@@ -76,11 +89,68 @@ internal class PaywallStateStore(private val store: KeyValueStore, private val c
         store.putString(EXIT_KEY + paywallId, clock().toString())
     }
 
+    /**
+     * Çıkış anketi bu kapatmada sorulacaksa gösterildi diye işaretler ve `true` döner. Önce sıklık sınırı, sonra her uygun
+     * kapatmada yeniden çekilen `sampleRate` örneklemesi uygulanır; örneklemeye girmeyen kapatma sınırı tüketmez.
+     */
+    fun claimExitSurvey(survey: PaywallExitSurvey, paywallId: String): Boolean {
+        val frequency = survey.frequency
+        if (frequency != null) {
+            if (paywallId in exitSurveysThisSession) return false
+            if (frequency is PaywallExitOfferFrequency.Days) {
+                val last = store.getString(SURVEY_KEY + paywallId)?.toLongOrNull()
+                if (last != null && clock() - last < frequency.days * DAY_MILLIS) return false
+            }
+        }
+        if (random(PERCENT) >= survey.sampleRate) return false
+        if (frequency != null) {
+            exitSurveysThisSession += paywallId
+            store.putString(SURVEY_KEY + paywallId, clock().toString())
+        }
+        return true
+    }
+
     private companion object {
         const val COUNTDOWN_KEY = "monaryo.paywall.countdown."
         const val EXIT_KEY = "monaryo.paywall.exit."
+        const val SURVEY_KEY = "monaryo.paywall.survey."
+        const val PERCENT = 100
         const val ENDED = "ended"
         const val DAY_MILLIS = 24L * 60 * 60 * 1000
+    }
+}
+
+/**
+ * Çıkış anketinin çizilecek metinleri. Dil paywall'la aynı kuralla seçilir (tam etiket → dil → `defaultLocale`); soru ve
+ * seçenekler belgenin `strings` bölümünden, "Geç" SDK'nın kendi metinlerinden gelir.
+ */
+internal class PaywallSurveyModel private constructor(
+    val question: String,
+    /** Gösterim sırasında (seçenek kimliği, metin). */
+    val options: List<Pair<String, String>>,
+    val skip: String,
+    val layoutDirection: LayoutDirection,
+    private val document: PaywallDocument,
+) {
+    fun palette(isDark: Boolean): PaywallPalette = if (isDark) document.theme.dark else document.theme.light
+
+    companion object {
+        /** Ana paywall belgesinde anket yoksa `null`. */
+        fun create(offering: Offering, deviceLocales: List<Locale>): PaywallSurveyModel? {
+            val document = offering.paywall?.document ?: return null
+            val survey = document.exitSurvey ?: return null
+            val localeTag = PaywallRenderModel.resolveLocale(document, deviceLocales)
+            val selected = document.strings[localeTag].orEmpty()
+            val fallback = document.strings[document.defaultLocale].orEmpty()
+            val text = { key: String -> selected[key] ?: fallback[key].orEmpty() }
+            return PaywallSurveyModel(
+                question = text(survey.questionKey),
+                options = survey.options.map { it.id to text(it.labelKey) },
+                skip = PaywallSdkStrings.forLanguage(PaywallRenderModel.languageOf(localeTag)).surveySkip,
+                layoutDirection = PaywallRenderModel.layoutDirectionFor(localeTag),
+                document = document,
+            )
+        }
     }
 }
 

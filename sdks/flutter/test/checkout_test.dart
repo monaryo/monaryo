@@ -156,6 +156,7 @@ TypeMatcher<MonaryoException> _error(String code) => isA<MonaryoException>()
     .having((MonaryoException e) => e.code, 'code', code);
 
 void main() {
+  mobileWebCheckoutTests();
   late FakeServer server;
   late List<String> statuses;
   late DateTime now;
@@ -548,6 +549,25 @@ void main() {
       expect(checkoutLocale('ca-valencia'), 'ca');
       expect(checkoutLocale('fil-PH'), isNull);
       expect(checkoutLocale(null), isNull);
+    });
+
+    test('web satın almasında kupon gövdeye yazılır, kupon hatası döner', () async {
+      usePage();
+      final Monaryo monaryo = await configure();
+      server.routes['POST $_createPath'] = (_) => jsonResponse(
+        '{"status":422,"code":"coupon_provider_unsupported","title":"x"}',
+        422,
+      );
+      await expectLater(
+        monaryo.purchase(
+          _package(),
+          options: const PurchaseOptions(couponCode: ' KIS10 '),
+        ),
+        throwsA(_error('coupon_provider_unsupported')),
+      );
+      expect(bodyOf(creates().last)['couponCode'], 'KIS10');
+      expect(await record(), isNull);
+      await monaryo.dispose();
     });
 
     test('kesin rette anahtar bırakılır; alıcı bilgisi saklanmaz', () async {
@@ -1114,6 +1134,137 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await Monaryo.instance.dispose();
       debugDefaultTargetPlatformOverride = null;
+    });
+  });
+}
+
+class _FakeBrowser implements InAppCheckoutBrowser {
+  final List<Uri> opened = <Uri>[];
+  int closes = 0;
+  @override
+  bool isClosed = false;
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return true;
+  }
+
+  @override
+  Future<void> close() async => closes++;
+}
+
+/// Uygulamadan web ödemesi (sözleşme 3.11.7).
+void mobileWebCheckoutTests() {
+  group('uygulamadan web ödemesi', () {
+    late FakeServer server;
+    late List<String> statuses;
+    late _FakeBrowser browser;
+
+    Future<Monaryo> configure() => Monaryo.configure(
+      apiKey: testApiKey,
+      appUserId: 'user_42',
+      baseUrl: 'https://api.example.com',
+      httpClient: server.client,
+      retryBaseDelay: Duration.zero,
+      store: FakeStore(<String>[], platform: MonaryoPlatform.android),
+    );
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      browser = _FakeBrowser();
+      Monaryo.debugInAppBrowserOverride = browser;
+      statuses = <String>['open'];
+      server = FakeServer(<String>[])
+        ..routes['POST $_createPath'] = ((http.Request _) =>
+            jsonResponse(_checkout('open'), 201))
+        ..routes['GET $_createPath/chk_1'] = ((http.Request _) => jsonResponse(
+          _checkout(statuses.length > 1 ? statuses.removeAt(0) : statuses.first),
+        ));
+    });
+
+    tearDown(() async {
+      if (Monaryo.isConfigured) await Monaryo.instance.dispose();
+      debugDefaultTargetPlatformOverride = null;
+      Monaryo.debugInAppBrowserOverride = null;
+    });
+
+    test('ayar ve mağaza ülkesi kuralı', () {
+      final WebCheckoutInApp? setting = WebCheckoutInApp.tryParse(<String, dynamic>{
+        'inApp': <String, dynamic>{'enabled': true, 'countries': <String>['us', 'GB', 'bozuk']},
+      });
+      expect(setting!.countries, <String>['US', 'GB']);
+      expect(setting.allows('USA'), isTrue);
+      expect(setting.allows('gb'), isTrue);
+      expect(setting.allows('TUR'), isFalse);
+      expect(setting.allows(null), isFalse);
+      expect(const WebCheckoutInApp(enabled: true, countries: <String>[]).allows(null), isTrue);
+      expect(const WebCheckoutInApp(enabled: false, countries: <String>[]).allows('US'), isFalse);
+      expect(WebCheckoutInApp.tryParse(null), isNull);
+    });
+
+    test('sayfa uygulama içinde açılır, ödeme bitince kapanır ve hak döner', () async {
+      statuses = <String>['open', 'completed'];
+      final Monaryo monaryo = await configure();
+      final CustomerInfo info = await monaryo.purchaseOnWeb(_package());
+      expect(info.isEntitled('premium'), isTrue);
+      expect(browser.opened, <Uri>[Uri.parse(_payUrl)]);
+      expect(browser.closes, 1);
+      final Map<String, dynamic> body = jsonDecode(
+        server.requests.firstWhere((http.Request r) => r.url.path == _createPath).body,
+      ) as Map<String, dynamic>;
+      expect(body.containsKey('successUrl'), isFalse);
+      expect(body['productId'], 'web_annual');
+    });
+
+    test('kupon kodu kırpılıp gönderilir, boşsa gönderilmez', () async {
+      statuses = <String>['open', 'completed'];
+      final Monaryo monaryo = await configure();
+      await monaryo.purchaseOnWeb(_package(), couponCode: '  Bahar20 ');
+      Map<String, dynamic> lastBody() => jsonDecode(
+        server.requests.lastWhere((http.Request r) => r.method == 'POST' && r.url.path == _createPath).body,
+      ) as Map<String, dynamic>;
+      expect(lastBody()['couponCode'], 'Bahar20');
+
+      statuses = <String>['open', 'completed'];
+      await monaryo.purchaseOnWeb(
+        _package(),
+        options: const PurchaseOptions(couponCode: 'SECENEK'),
+        couponCode: '   ',
+      );
+      expect(lastBody().containsKey('couponCode'), isFalse);
+
+      statuses = <String>['open', 'completed'];
+      await monaryo.purchaseOnWeb(_package(), options: const PurchaseOptions(couponCode: 'SECENEK'));
+      expect(lastBody()['couponCode'], 'SECENEK');
+    });
+
+    test('uygulanamayan kupon sunucunun coupon_ koduyla fırlatılır, sayfa açılmaz', () async {
+      server.routes['POST $_createPath'] = (http.Request _) => jsonResponse(
+        '{"status":422,"code":"coupon_trial_unsupported","title":"Kupon"}',
+        422,
+      );
+      final Monaryo monaryo = await configure();
+      await expectLater(
+        monaryo.purchaseOnWeb(_package(), couponCode: 'YAZ'),
+        throwsA(isA<MonaryoException>().having((MonaryoException e) => e.code, 'code', 'coupon_trial_unsupported')),
+      );
+      expect(browser.opened, isEmpty);
+    });
+
+    test('ödemeden kapatılırsa vazgeçilmiş sayılır', () async {
+      final Monaryo monaryo = await configure();
+      browser.isClosed = true;
+      await expectLater(
+        monaryo.purchaseOnWeb(_package()),
+        throwsA(isA<MonaryoException>().having((MonaryoException e) => e.code, 'code', 'purchase_cancelled')),
+      );
+    });
+
+    test('web ürünü yoksa sunulmaz', () async {
+      final Monaryo monaryo = await configure();
+      expect(await monaryo.isWebPurchaseAvailable(_package(null)), isFalse);
     });
   });
 }

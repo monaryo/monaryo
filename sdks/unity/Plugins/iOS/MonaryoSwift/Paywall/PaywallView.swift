@@ -16,6 +16,8 @@ import SwiftUI
 ///   olayı gönderilir.
 /// - Paywall'a konsolda çıkış teklifi tanımlandıysa kullanıcı kapatma düğmesiyle satın almadan çıkınca paywall yerinde o ekranla
 ///   değişir; `onDismiss` ikinci ekran kapatılınca çağrılır. Sayfayı aşağı kaydırarak kapatmak çıkış teklifini göstermez.
+/// - Belgede çıkış anketi varsa (SDK 1.5.0) kullanıcı satın almadan kapatınca, varsa çıkış teklifinden sonra, "neden?" sorusu alt
+///   sayfa olarak sorulur. Seçilen yanıt `paywall_survey_response` olayıyla gönderilir; `onDismiss` anket kapanınca bir kez çağrılır.
 /// - Teklifte paywall yoksa, şema desteklenmiyorsa ya da mağazada hiç paket yoksa hata durumu çizilir;
 ///   göstermeden önce `Offering.validatePaywall()` ile kontrol edebilirsiniz.
 public struct PaywallView: View {
@@ -122,6 +124,14 @@ public struct PaywallView: View {
         .onDisappear { viewModel.handleDisappear() }
         .alert(Text(viewModel.errorMessage ?? ""), isPresented: errorBinding) {
             Button(model.string("close"), role: .cancel) {}
+        }
+        // Yanıt, "Geç" ya da kaydırarak kapatma anketi kapatır; paywall ancak sayfa kapandıktan sonra kapanır.
+        .sheet(item: surveyBinding, onDismiss: finish) { survey in
+            PaywallExitSurveyView(
+                survey: survey,
+                onAnswer: { viewModel.answerExitSurvey($0) },
+                onSkip: { viewModel.skipExitSurvey() }
+            )
         }
     }
 
@@ -413,6 +423,15 @@ public struct PaywallView: View {
         )
     }
 
+    private var surveyBinding: Binding<PaywallExitSurveyPresentation?> {
+        Binding(
+            get: { viewModel.exitSurvey },
+            set: { survey in
+                if survey == nil { viewModel.skipExitSurvey() }
+            }
+        )
+    }
+
     private func startPurchase() {
         Task {
             guard case .purchased(let info)? = await viewModel.purchase() else { return }
@@ -435,7 +454,7 @@ public struct PaywallView: View {
         viewModel.handleClose()
         if viewModel.presentExitOffer() {
             PaywallAccessibility.announceScreenChange()
-        } else {
+        } else if !viewModel.presentExitSurvey() {
             finish()
         }
     }

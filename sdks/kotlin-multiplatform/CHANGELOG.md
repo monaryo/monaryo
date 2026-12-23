@@ -4,6 +4,20 @@
 Biçim [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) kurallarını izler; sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) ile numaralandırılır.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Uygulamadan web ödemesi (sözleşme 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(pkg)`. Paket mağaza yerine ödeme sağlayıcısının sayfasında, uygulama içinde
+  satılır; konsoldaki ayar ve ülke listesine uyulur. Yeni hata kodları: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Web ödemesinde kupon (1.5.0, sözleşme 3.11.2): `purchaseOnWeb(pkg, couponCode = "YAZ25")`; Android'de Kotlin SDK'sına, iOS'ta
+  köprü üzerinden MonaryoSwift'e iletilir. Kod kırpılarak gönderilir, boşsa gönderilmez. Kupon hataları `MonaryoErrorCode.COUPON_…`
+  koduyla döner (`coupon_invalid`, `coupon_expired`, `coupon_provider_unsupported` vb.; önceden tanınmayan kod `unknown_error` olurdu).
+- Çıkış anketi (1.5.0): Android'de `presentPaywall` ile açılan yerel paywall (Kotlin SDK), belgede `exitSurvey` varsa satın almadan
+  kapatınca "neden?" sorusunu sorar ve yanıtı `paywall_survey_response` olayıyla gönderir; ek kod gerekmez. iOS'ta paywall'u
+  MonaryoSwift 1.5.0 çizer ve anketi aynı kurallarla sorar.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

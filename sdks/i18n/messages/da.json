@@ -16,6 +16,7 @@
     "errorMessage": "Tjek din forbindelse, og prøv igen.",
     "retry": "Prøv igen",
     "close": "Luk",
+    "surveySkip": "Spring over",
     "ok": "OK",
     "statusActive": "Aktivt",
     "statusGracePeriod": "Betalingsproblem (henstandsperiode)",

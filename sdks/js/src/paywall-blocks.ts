@@ -1,9 +1,10 @@
 // Paywall'un DOM'dan bağımsız davranışları (contracts/paywall-v1.json, SDK 1.4.0): geri sayım, koşullu görünürlük, özel
-// değişkenler ve çıkış teklifi sıklığı. Kurallar bütün SDK'larda aynıdır.
+// değişkenler, çıkış teklifi ve çıkış anketi (1.5.0) sıklığı. Kurallar bütün SDK'larda aynıdır.
 import type {
   PaywallCondition,
   PaywallCountdownComponent,
   PaywallExitOfferFrequency,
+  PaywallExitSurvey,
   PaywallVariables,
   PaywallVisibility,
 } from './types.js';
@@ -21,6 +22,7 @@ export interface CountdownState {
 
 const COUNTDOWN_KEY = 'monaryo.paywall.countdown.';
 const EXIT_KEY = 'monaryo.paywall.exit.';
+const SURVEY_KEY = 'monaryo.paywall.survey.';
 const ENDED = 'ended';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -60,6 +62,33 @@ export function canShowExitOffer(frequency: PaywallExitOfferFrequency, paywallId
 export function markExitOfferShown(paywallId: string, session: Set<string>, store: PaywallStateStore, now: number): void {
   session.add(paywallId);
   store.set(EXIT_KEY + paywallId, String(now));
+}
+
+/**
+ * Çıkış anketi bu kapatmada sorulsun mu? Önce sıklık (`session` sayfa oturumunda bir kez, `days` bu tarayıcıda o kadar günde
+ * bir kez; yoksa sınır yok), sonra örnekleme: `random()` (0–1) × 100 `sampleRate` değerinden küçükse sorulur. Gösterim
+ * `markExitSurveyShown` ile yazılır.
+ */
+export function shouldShowExitSurvey(
+  survey: PaywallExitSurvey,
+  paywallId: string,
+  session: Set<string>,
+  store: PaywallStateStore,
+  now: number,
+  random: () => number,
+): boolean {
+  const frequency = survey.frequency;
+  if (frequency && session.has(paywallId)) return false;
+  if (frequency?.type === 'days') {
+    const last = Number(store.get(SURVEY_KEY + paywallId) ?? Number.NaN);
+    if (Number.isFinite(last) && now - last < frequency.days * DAY_MS) return false;
+  }
+  return random() * 100 < survey.sampleRate;
+}
+
+export function markExitSurveyShown(paywallId: string, session: Set<string>, store: PaywallStateStore, now: number): void {
+  session.add(paywallId);
+  store.set(SURVEY_KEY + paywallId, String(now));
 }
 
 /** Kalan süre: `1 gün 03:12:45`. Saat bölümü sağdan sola metinde de soldan sağa kalır. */

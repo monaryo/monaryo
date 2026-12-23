@@ -65,7 +65,27 @@ final class PaywallCountdownTimer: ObservableObject {
     }
 }
 
-/// Paywall ekranının durumu ve kullanıcı eylemleri. Çıkış teklifi aynı ekranda gösterilir (`presentExitOffer()`).
+/// Çıkış anketinin ekrana hazır metinleri (SDK 1.5.0). Metinler ana paywall belgesinden, ana ekranın yerel ayarıyla seçilir.
+struct PaywallExitSurveyPresentation: Identifiable, Equatable {
+    struct Option: Identifiable, Equatable {
+        let id: String
+        let label: String
+    }
+
+    let id = UUID()
+    let question: String
+    let options: [Option]
+    let skip: String
+    let isRightToLeft: Bool
+    let locale: Locale
+    let palette: (light: PaywallResolvedPalette, dark: PaywallResolvedPalette)
+    let cornerRadius: Double
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+}
+
+/// Paywall ekranının durumu ve kullanıcı eylemleri. Çıkış teklifi aynı ekranda gösterilir (`presentExitOffer()`); çıkış anketi
+/// kapanıştan önce alt sayfa olarak sorulur (`presentExitSurvey()`).
 @MainActor
 final class PaywallViewModel: ObservableObject {
     enum State {
@@ -89,6 +109,8 @@ final class PaywallViewModel: ObservableObject {
     @Published private(set) var isBusy = false
     /// Kullanıcıya gösterilecek hata mesajı.
     @Published var errorMessage: String?
+    /// Açık çıkış anketi; `nil` ise anket gösterilmiyor.
+    @Published private(set) var exitSurvey: PaywallExitSurveyPresentation?
 
     private let logger = MonaryoLogger(category: "paywall")
     private let actions: PaywallActions
@@ -100,6 +122,9 @@ final class PaywallViewModel: ObservableObject {
     private var impressionSent = false
     private var closeSent = false
     private var purchaseCompleted = false
+    /// Anketin sorulduğu ana paywall'un modeli: çıkış teklifine geçilince de anket metinleri ve olay alanları bundan alınır.
+    private var mainModel: PaywallRenderModel?
+    private var surveyAsked = false
     /// Gönderilmeyi bekleyen olay görevleri (testlerde beklenebilmesi için tutulur).
     private(set) var pendingEventTasks: [Task<Void, Never>] = []
 
@@ -115,6 +140,7 @@ final class PaywallViewModel: ObservableObject {
         inputs.countdownEnded = countdown?.state.ended ?? false
         state = Self.makeState(offering: offering, preferredLanguage: preferredLanguage, inputs: inputs)
         selectedPackageID = model?.defaultPackageID
+        mainModel = model
         logFailure()
     }
 
@@ -166,6 +192,8 @@ final class PaywallViewModel: ObservableObject {
         inputs.countdownEnded = countdown?.state.ended ?? false
         state = Self.makeState(offering: offering, preferredLanguage: preferredLanguage, inputs: inputs)
         if selectedPackageID.flatMap({ model?.option(for: $0) }) == nil { selectedPackageID = model?.defaultPackageID }
+        // Sayaç bitince ana ekran başka teklife geçebilir; anketin olayı o an gösterilen ana ekranın alanlarını taşır.
+        if !isExitOffer, let model { mainModel = model }
     }
 
     /// Sayacı cihaz saatine göre tazeler ve işletir; ekran yeniden görünür olduğunda da çağrılır.
@@ -231,6 +259,47 @@ final class PaywallViewModel: ObservableObject {
         return true
     }
 
+    /// Satın almadan kapatılırken, belgede çıkış anketi varsa ve sıklık sınırı ile örnekleme oranı izin veriyorsa anketi açar.
+    /// Çıkış teklifi gösterilecekse önce o gösterilir; bu yöntem ancak `presentExitOffer()` `false` döndükten sonra çağrılır.
+    ///
+    /// - Returns: Anket açıldıysa `true`; ekran anket kapanınca (`answerExitSurvey` / `skipExitSurvey`) kapatılmalıdır.
+    func presentExitSurvey() -> Bool {
+        guard !surveyAsked, exitSurvey == nil, !purchaseCompleted, let store, let mainModel,
+              let survey = mainModel.document.exitSurvey,
+              store.shouldAskExitSurvey(survey, paywallID: mainModel.paywall.id)
+        else { return false }
+        surveyAsked = true
+        store.markExitSurveyShown(paywallID: mainModel.paywall.id)
+        exitSurvey = PaywallExitSurveyPresentation(
+            question: mainModel.string(survey.questionKey),
+            options: survey.options.map { .init(id: $0.id, label: mainModel.string($0.labelKey)) },
+            skip: mainModel.sdkStrings.surveySkip,
+            isRightToLeft: mainModel.isRightToLeft,
+            locale: mainModel.locale,
+            palette: (mainModel.palette(isDark: false), mainModel.palette(isDark: true)),
+            cornerRadius: mainModel.cornerRadius
+        )
+        return true
+    }
+
+    /// Seçilen yanıtı `paywall_survey_response` olayıyla gönderir ve anketi kapatır. Olay ana paywall'un alanlarını taşır;
+    /// anket çıkış teklifinden sonra sorulsa da `exitOffer` gönderilmez.
+    func answerExitSurvey(_ optionID: String) {
+        guard let survey = exitSurvey, survey.options.contains(where: { $0.id == optionID }), let mainModel else { return }
+        exitSurvey = nil
+        enqueue(PaywallEventDraft(
+            type: .surveyResponse,
+            offering: mainModel.offering,
+            paywall: mainModel.paywall,
+            surveyOption: optionID
+        ))
+    }
+
+    /// "Geç" ya da sayfayı kaydırarak kapatma: olay üretmez.
+    func skipExitSurvey() {
+        exitSurvey = nil
+    }
+
     // MARK: - Eylemler
 
     /// Seçili paketi satın alır. CTA'ya basılınca `purchase_started` gönderilir. Kullanıcı iptal ederse
@@ -278,7 +347,10 @@ final class PaywallViewModel: ObservableObject {
 
     private func send(_ type: PaywallEventType, packageID: String? = nil) {
         guard let model else { return }
-        let draft = PaywallEventDraft(type: type, offering: model.offering, paywall: model.paywall, packageId: packageID, exitOffer: isExitOffer)
+        enqueue(PaywallEventDraft(type: type, offering: model.offering, paywall: model.paywall, packageId: packageID, exitOffer: isExitOffer))
+    }
+
+    private func enqueue(_ draft: PaywallEventDraft) {
         let track = actions.track
         // Bağımsız görevlerin çalışma sırası garanti değildir; her olay öncekinin kuyruğa yazılmasını bekler.
         let previous = pendingEventTasks.last

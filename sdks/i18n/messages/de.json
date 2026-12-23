@@ -16,6 +16,7 @@
     "errorMessage": "Prüfe deine Verbindung und versuche es erneut.",
     "retry": "Erneut versuchen",
     "close": "Schließen",
+    "surveySkip": "Überspringen",
     "ok": "OK",
     "statusActive": "Aktiv",
     "statusGracePeriod": "Zahlungsproblem (Kulanzzeitraum)",

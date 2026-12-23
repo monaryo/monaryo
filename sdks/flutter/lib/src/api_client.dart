@@ -39,7 +39,7 @@ MonaryoException withIdempotencyKey(
 );
 
 /// SDK sürümü; `X-Monaryo-SDK` başlığında gönderilir.
-const String monaryoSdkVersion = '1.4.2';
+const String monaryoSdkVersion = '1.5.0';
 
 /// Monaryo HTTP istemcisi: başlıklar, zaman aşımı, yeniden deneme ve hata
 /// gövdesi çözümlemesi burada yapılır.

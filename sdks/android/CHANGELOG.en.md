@@ -4,6 +4,23 @@ All notable changes to the Monaryo Android SDK (`com.monaryo:monaryo-android`) a
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `isWebPurchaseAvailable(pkg)`, `purchaseOnWeb(activity, pkg)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Exit survey (1.5.0, contract 7.1): when the paywall document has an `exitSurvey`, closing without a purchase (close button or
+  back; after the exit offer also closes without a purchase, if there is one) asks "why?" in a `ModalBottomSheet`. Frequency
+  (`session`/`days`, stored on the device by paywall id) and `sampleRate` are applied on the device. The chosen answer is sent as a
+  `paywall_survey_response` event (`surveyOption`); "Skip" sends nothing; `onDismiss` is called once after the survey closes.
+  `presentPaywall` behaves the same. New API: `PaywallDocument.exitSurvey`, `PaywallExitSurvey`, `PaywallSurveyOption`,
+  `PaywallEventType.PAYWALL_SURVEY_RESPONSE`, `trackPaywallEvent(..., surveyOption)`. The "Skip" label is in 30 languages.
+- Coupons in web checkout (1.5.0, contract 3.11.2): `purchaseOnWeb(activity, pkg, couponCode = "SUMMER25")`. The code is trimmed and
+  omitted when empty; a coupon that cannot be applied fails before the payment page opens, as a `MonaryoException` with the server's
+  `coupon_…` code (`MonaryoException.COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_PROVIDER_UNSUPPORTED`, etc.).
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

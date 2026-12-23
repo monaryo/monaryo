@@ -233,7 +233,83 @@ actor MonaryoCore {
         all = PaywallOfferingLinker.link(all, exitOffers: Dictionary(exitOffers, uniquingKeysWith: { _, last in last }))
         let current = response.currentOfferingId.flatMap { all[$0] }
         let experiment = response.experiment.map { OfferingsExperiment(id: $0.id, variant: $0.variant) }
-        return Offerings(current: current, all: all, experiment: experiment)
+        webCheckoutInApp = response.webCheckout?.inApp
+        return Offerings(current: current, all: all, experiment: experiment, webCheckoutInApp: response.webCheckout?.inApp)
+    }
+
+    // MARK: - Uygulamadan web ödemesi (sözleşme 3.11.7)
+
+    /// Son tekliflerdeki uygulamadan web ödemesi ayarı.
+    private var webCheckoutInApp: WebCheckoutInApp?
+
+    /// Ödeme durumunun sorulma aralığı ve en uzun bekleme (sözleşme 3.11.3).
+    static let checkoutPollInterval: UInt64 = 2_000_000_000
+    static let checkoutPollTimeout: TimeInterval = 600
+
+    /// Paket bu cihazda web ödemesiyle satılabilir mi: paketin web ürünü var, ayar açık ve mağaza ülkesi listede.
+    func isWebPurchaseAvailable(package: Package) async -> Bool {
+        guard package.webProduct != nil, !useTestStore else { return false }
+        if webCheckoutInApp == nil { _ = try? await offerings() }
+        return StorefrontCountry.allows(webCheckoutInApp, country: await StorefrontCountry.current())
+    }
+
+    /// Ödemeyi sağlayıcının sayfasında alır; tamamlanınca güncel `CustomerInfo` döner.
+    func purchaseOnWeb(package: Package, couponCode: String? = nil) async throws -> CustomerInfo {
+        guard let web = package.webProduct else {
+            throw MonaryoError.client(.init(code: .init(rawValue: "store_not_available"), message: "Paketin web ürünü yok (sözleşme 3.11.1)."))
+        }
+        let userID = appUserID
+        let country = await StorefrontCountry.current()
+        let response = try await api.createCheckout(
+            CheckoutRequest(appUserId: userID, productId: web.productId, presentedOfferingId: package.offeringIdentifier,
+                            locale: deviceContext.preferredLanguage, storefrontCountry: country,
+                            couponCode: CheckoutRequest.normalizedCoupon(couponCode)),
+            idempotencyKey: UUID().uuidString
+        )
+        if let info = try finishedCheckout(response, for: userID) { return info }
+        guard let raw = response.checkout.url, let url = URL(string: raw) else {
+            throw MonaryoError.decoding(description: "Ödeme oturumunun adresi yok.")
+        }
+        let presenter = await WebCheckoutPresenter()
+        let closed = CloseSignal()
+        let opened = await presenter.present(url) { closed.fire() }
+        guard opened else {
+            throw MonaryoError.client(.init(code: .presentationUnavailable, message: "Ödeme sayfası açılamadı."))
+        }
+        let deadline = now().addingTimeInterval(Self.checkoutPollTimeout)
+        var closedChecks = 0
+        while now() < deadline {
+            try? await Task.sleep(nanoseconds: Self.checkoutPollInterval)
+            let wasClosed = closed.isFired
+            let state = try await api.checkout(id: response.checkout.id, appUserID: userID)
+            if let info = try finishedCheckout(state, for: userID) {
+                await presenter.dismiss()
+                return info
+            }
+            // Sayfa kapandıktan sonra ödeme sürüyorsa (processing) beklenir; oturum hâlâ açıksa üç denemede vazgeçilmiş sayılır.
+            if wasClosed && state.checkout.status == "open" {
+                closedChecks += 1
+                if closedChecks >= 3 { throw MonaryoError.purchaseCancelled }
+            }
+        }
+        await presenter.dismiss()
+        throw MonaryoError.purchaseCancelled
+    }
+
+    /// Oturum kapandıysa sonucu verir: tamamlandıysa yayımlanan `CustomerInfo`, başarısız ya da süresi dolduysa hata.
+    private func finishedCheckout(_ response: CheckoutResponse, for userID: String) throws -> CustomerInfo? {
+        switch response.checkout.status {
+        case "completed":
+            guard let info = response.subscriber else { return nil }
+            record(info, for: userID)
+            return present(info, for: userID)
+        case "expired":
+            throw MonaryoError.purchaseCancelled
+        case "failed":
+            throw MonaryoError.server(.init(status: 402, code: "checkout_failed", detail: "Ödeme sağlayıcıda tamamlanmadı."))
+        default:
+            return nil
+        }
     }
 
     /// Cihazdaki son `CustomerInfo`; tazeliğine bakılmaz.
@@ -447,7 +523,8 @@ actor MonaryoCore {
             locale: deviceContext.preferredLanguage,
             // Yalnız sunucudan gelen yerleşim bildirilir: alanı tanımayan eski sunucu olayı reddederdi.
             placement: draft.placement,
-            exitOffer: draft.exitOffer ? true : nil
+            exitOffer: draft.exitOffer ? true : nil,
+            surveyOption: draft.surveyOption
         )
     }
 

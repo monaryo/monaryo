@@ -410,6 +410,28 @@ describe('web ödemesi: aynı sekme', () => {
     await assert.rejects(purchase, code('purchase_cancelled'));
   });
 
+  it('kupon kodunu kırpıp gönderir, boşsa göndermez; kupon hatası coupon_… koduyla döner', async () => {
+    const storage = new MemoryStorage();
+    const server = checkoutServer({
+      create: [() => json(422, { status: 422, code: 'coupon_expired' })],
+    });
+    installBrowser();
+    const client = configure(server.fetch, { storage });
+    await assert.rejects(client.purchase(PKG, { couponCode: ' yaz25 ' }), (e: unknown) => isMonaryoError(e) && e.code === 'coupon_expired' && e.status === 422);
+    assert.equal((server.creates()[0]!.body as any).couponCode, 'yaz25', 'kırpılır, büyük harfe çevrilmez');
+    assert.equal(record(storage), null, 'kupon reddedilince oturum açılmaz ve anahtar bırakılır');
+
+    for (const couponCode of ['   ', '', undefined]) {
+      const controller = new AbortController();
+      const purchase = client.purchase(PKG, { signal: controller.signal, couponCode });
+      await settle();
+      assert.equal('couponCode' in (server.creates().at(-1)!.body as any), false);
+      controller.abort();
+      await assert.rejects(purchase, code('purchase_cancelled'));
+    }
+    await assert.rejects(client.purchase(PKG, { couponCode: 25 as unknown as string }), code('validation_failed'));
+  });
+
   it('logOut yarım kalan oturumu bırakır', async () => {
     const storage = new MemoryStorage();
     storage.setItem(RECORD_KEY, JSON.stringify({ idempotencyKey: 'k', appUserId: 'user_42', fingerprint: 'f', createdAt: Date.now(), checkoutId: 'chk_1' }));

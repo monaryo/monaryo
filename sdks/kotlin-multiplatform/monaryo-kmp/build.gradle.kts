@@ -9,9 +9,9 @@ plugins {
     id("signing")
 }
 
-// Maven koordinatı: com.monaryo:monaryo-kmp:1.4.2 (artefakt adı proje adından gelir).
+// Maven koordinatı: com.monaryo:monaryo-kmp:1.5.0 (artefakt adı proje adından gelir).
 group = "com.monaryo"
-version = "1.4.2"
+version = "1.5.0"
 
 // İsteğe bağlı uçtan uca iOS köprü testi. `xcodebuild` ile simülatör için derlenen Swift köprüsünün ürün klasörü
 // (…/Build/Products/Debug-iphonesimulator) verilirse iosSimulatorArm64Test gerçek Swift koduna bağlanır:
@@ -86,7 +86,7 @@ kotlin {
         }
         androidMain.dependencies {
             // Yerel Android SDK'sı; settings.gradle.kts'teki bileşik derlemeyle sdks/android projesine çözümlenir.
-            implementation("com.monaryo:monaryo-android:1.4.2")
+            implementation("com.monaryo:monaryo-android:1.5.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
         }
     }

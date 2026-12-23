@@ -36,7 +36,7 @@ public struct Package: Sendable, Identifiable {
     public let offeringIdentifier: String
     /// Mağaza ürünü ve yerel fiyat bilgisi.
     public let storeProduct: StoreProduct
-    /// Aynı paketin web ödemesi fiyatı (sözleşme 3.11.1); yoksa `nil`. Yalnız bilgidir: bu SDK web ödemesi başlatmaz.
+    /// Aynı paketin web ödemesi fiyatı (sözleşme 3.11.1); yoksa `nil`. `purchaseOnWeb(package:)` bu ürünle ödeme alır.
     public let webProduct: WebProduct?
     /// Paketin teklifine atanmış paywall; satın alma denemesi olaylarına eklenir (sözleşme 3.6.1).
     let paywallContext: PaywallContext?
@@ -148,11 +148,14 @@ public struct Offerings: Sendable {
     public let all: [String: Offering]
     /// Abone bir deneye atanmışsa deney ve varyant; aksi halde `nil`.
     public let experiment: OfferingsExperiment?
+    /// Uygulamadan web ödemesi ayarı (sözleşme 3.11.7); sunucu göndermediyse `nil` (kapalı sayılır).
+    public let webCheckoutInApp: WebCheckoutInApp?
 
-    init(current: Offering?, all: [String: Offering], experiment: OfferingsExperiment? = nil) {
+    init(current: Offering?, all: [String: Offering], experiment: OfferingsExperiment? = nil, webCheckoutInApp: WebCheckoutInApp? = nil) {
         self.current = current
         self.all = all
         self.experiment = experiment
+        self.webCheckoutInApp = webCheckoutInApp
     }
 
     public subscript(identifier: String) -> Offering? {

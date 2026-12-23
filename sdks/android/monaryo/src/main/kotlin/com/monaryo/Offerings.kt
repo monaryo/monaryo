@@ -11,6 +11,8 @@ public class Offerings internal constructor(
     public val all: Map<String, Offering>,
     /** Abone bir deneye atanmışsa deney bilgisi; aksi halde `null`. */
     public val experiment: Experiment? = null,
+    /** Uygulamadan web ödemesi ayarı (sözleşme 3.11.7); sunucu göndermediyse `null` (kapalı sayılır). */
+    public val webCheckoutInApp: WebCheckoutInApp? = null,
 ) {
     public operator fun get(identifier: String): Offering? = all[identifier]
 
@@ -114,6 +116,20 @@ public class Package internal constructor(
 }
 
 /** Paketin web ödeme sağlayıcısındaki ürünü ve fiyatı (sözleşme 3.11.1). Fiyatı sunucu sağlayıcıdan okur. */
+/**
+ * Uygulamadan web ödemesi ayarı (sözleşme 3.11.7). Geliştirici konsolda açar ve mağaza ülkelerini seçer; liste boşsa her
+ * ülkede açıktır. Google Play kurallarına uyum kararı geliştiricinindir.
+ */
+public data class WebCheckoutInApp(
+    val enabled: Boolean,
+    /** İki harfli mağaza ülkeleri (ISO 3166-1 alfa-2). */
+    val countries: List<String>,
+) {
+    /** Bu mağaza ülkesinde sunulur mu: liste boşsa her ülkede; değilse ülke listede olmalı. */
+    public fun allows(storeCountry: String?): Boolean = enabled &&
+        (countries.isEmpty() || (storeCountry != null && countries.contains(storeCountry.uppercase())))
+}
+
 public data class WebProduct(
     val productId: String,
     /** `stripe`, `paddle` ya da `iyzico`; yeni sağlayıcılar eklenebilir. */

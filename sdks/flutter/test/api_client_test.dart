@@ -30,7 +30,7 @@ void main() {
 
     expect(captured.url.toString(), 'https://api.example.com/sdk/v1/purchases');
     expect(captured.headers['Authorization'], 'Bearer mpk_test');
-    expect(captured.headers['X-Monaryo-SDK'], 'flutter/1.4.2');
+    expect(captured.headers['X-Monaryo-SDK'], 'flutter/1.5.0');
     expect(captured.headers['X-Monaryo-Platform'], 'android');
     expect(captured.headers['Content-Type'], startsWith('application/json'));
     expect(captured.headers['Idempotency-Key'], isNotEmpty);

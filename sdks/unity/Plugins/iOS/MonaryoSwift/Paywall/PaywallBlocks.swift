@@ -1,7 +1,7 @@
 import Foundation
 
 // Paywall'un çizimden bağımsız davranışları (contracts/paywall-v1.json, SDK 1.4.0): geri sayım, koşullu görünürlük, özel
-// değişkenler ve çıkış teklifi sıklığı. Kurallar ve saklama anahtarları JS SDK'sındaki paywall-blocks.ts ile aynıdır.
+// değişkenler, çıkış teklifi ve (SDK 1.5.0) çıkış anketi sıklığı. Kurallar ve saklama anahtarları JS SDK'sındaki paywall-blocks.ts ile aynıdır.
 
 // MARK: - Geri sayım
 
@@ -34,21 +34,30 @@ struct PaywallCountdownState: Sendable, Equatable {
     }
 }
 
-/// Geri sayım başlangıcı ve çıkış teklifi gösterimi cihazda; oturum sınırı ve özel değişkenler bellekte tutulur.
+/// Geri sayım başlangıcı, çıkış teklifi ve çıkış anketi gösterimi cihazda; oturum sınırı ve özel değişkenler bellekte tutulur.
 final class PaywallStateStore: @unchecked Sendable {
     private static let countdownKey = "monaryo.paywall.countdown."
     private static let exitKey = "monaryo.paywall.exit."
+    private static let surveyKey = "monaryo.paywall.survey."
     private static let endedMarker = "ended"
 
     private let store: any KeyValueStore
     private let now: @Sendable () -> Date
+    /// `[0, 1)` aralığında rastgele sayı; anketin örnekleme oranı için. Testlerde sabit değer verilir.
+    private let random: @Sendable () -> Double
     private let lock = NSLock()
     private var exitOffersThisSession: Set<String> = []
+    private var surveysThisSession: Set<String> = []
     private var currentVariables: [String: String] = [:]
 
-    init(store: any KeyValueStore, now: @escaping @Sendable () -> Date) {
+    init(
+        store: any KeyValueStore,
+        now: @escaping @Sendable () -> Date,
+        random: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) }
+    ) {
         self.store = store
         self.now = now
+        self.random = random
     }
 
     /// `Monaryo.setPaywallVariables(_:)` ile verilen, düz metne indirgenmiş değerler.
@@ -84,18 +93,38 @@ final class PaywallStateStore: @unchecked Sendable {
 
     func canShowExitOffer(_ frequency: PaywallExitOffer.Frequency, paywallID: String) -> Bool {
         guard !lock.withLock({ exitOffersThisSession.contains(paywallID) }) else { return false }
-        switch frequency {
-        case .session:
-            return true
-        case .days(let days):
-            guard let last = store.string(forKey: Self.exitKey + paywallID).flatMap({ Int64($0) }) else { return true }
-            return now().timeIntervalSince1970 * 1000 - Double(last) >= Double(days) * 86_400_000
-        }
+        return elapsed(frequency, key: Self.exitKey + paywallID)
     }
 
     func markExitOfferShown(paywallID: String) {
         _ = lock.withLock { exitOffersThisSession.insert(paywallID) }
         store.set(Self.milliseconds(now()), forKey: Self.exitKey + paywallID)
+    }
+
+    /// Bu kapatmada çıkış anketi sorulmalı mı: önce sıklık sınırı, sonra örnekleme oranı (her uygun kapatmada yeniden çekilir).
+    /// Sıklığı olmayan anket her uygun kapatmada sorulabilir.
+    func shouldAskExitSurvey(_ survey: PaywallExitSurvey, paywallID: String) -> Bool {
+        if let frequency = survey.frequency {
+            guard !lock.withLock({ surveysThisSession.contains(paywallID) }), elapsed(frequency, key: Self.surveyKey + paywallID)
+            else { return false }
+        }
+        return random() * 100 < Double(survey.sampleRate)
+    }
+
+    func markExitSurveyShown(paywallID: String) {
+        _ = lock.withLock { surveysThisSession.insert(paywallID) }
+        store.set(Self.milliseconds(now()), forKey: Self.surveyKey + paywallID)
+    }
+
+    /// Oturum sınırı ayrıca denetlenir; burada yalnız gün sınırı için son gösterimden bu yana geçen süreye bakılır.
+    private func elapsed(_ frequency: PaywallExitOffer.Frequency, key: String) -> Bool {
+        switch frequency {
+        case .session:
+            return true
+        case .days(let days):
+            guard let last = store.string(forKey: key).flatMap({ Int64($0) }) else { return true }
+            return now().timeIntervalSince1970 * 1000 - Double(last) >= Double(days) * 86_400_000
+        }
     }
 
     private static func milliseconds(_ date: Date) -> String {

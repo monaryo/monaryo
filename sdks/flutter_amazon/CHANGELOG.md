@@ -3,6 +3,12 @@
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürümler
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uyar.
 
+## [1.5.0] - 2026-12-23
+
+### Changed
+
+- `monaryo_flutter` 1.5.0 gerektirir.
+
 ## [1.4.2] - 2026-12-19
 
 ### Changed

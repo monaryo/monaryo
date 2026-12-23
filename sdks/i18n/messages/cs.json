@@ -16,6 +16,7 @@
     "errorMessage": "Zkontrolujte připojení a zkuste to znovu.",
     "retry": "Zkusit znovu",
     "close": "Zavřít",
+    "surveySkip": "Přeskočit",
     "ok": "OK",
     "statusActive": "Aktivní",
     "statusGracePeriod": "Problém s platbou (ochranná lhůta)",

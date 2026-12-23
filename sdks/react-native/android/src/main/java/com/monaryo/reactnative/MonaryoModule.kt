@@ -367,6 +367,19 @@ class MonaryoModule(reactContext: ReactApplicationContext) : NativeMonaryoReactN
         run(promise) { BridgeJson.customerInfo(it.redeemWebPurchase(codeOrUrl)).toString() }
     }
 
+    override fun purchaseOnWeb(offeringIdentifier: String, packageIdentifier: String, couponCode: String?, promise: Promise) {
+        run(promise) { instance ->
+            val pkg = findPackage(instance, offeringIdentifier, packageIdentifier)
+            val activity = reactApplicationContext.currentActivity
+                ?: throw MonaryoException(MonaryoException.STORE_PROBLEM, "Web ödemesi için etkin bir Activity yok.")
+            BridgeJson.customerInfo(instance.purchaseOnWeb(activity, pkg, couponCode)).toString()
+        }
+    }
+
+    override fun isWebPurchaseAvailable(offeringIdentifier: String, packageIdentifier: String, promise: Promise) {
+        run(promise) { instance -> instance.isWebPurchaseAvailable(findPackage(instance, offeringIdentifier, packageIdentifier)) }
+    }
+
     override fun getWallet(promise: Promise) {
         run(promise) { BridgeJson.wallet(it.getWallet()).toString() }
     }

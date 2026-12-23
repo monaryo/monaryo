@@ -83,6 +83,8 @@ export interface FakePlugin {
   logIn: jest.Mock<Promise<NativeValue<string>>, [{ appUserId: string }]>;
   logOut: jest.Mock<Promise<NativeValue<string>>, []>;
   redeemWebPurchase: jest.Mock<Promise<NativeValue<string>>, [{ codeOrUrl: string }]>;
+  purchaseOnWeb: jest.Mock<Promise<NativeValue<string>>, [{ offeringIdentifier: string; packageIdentifier: string; couponCode: string | null }]>;
+  isWebPurchaseAvailable: jest.Mock<Promise<NativeValue<boolean>>, [{ offeringIdentifier: string; packageIdentifier: string }]>;
   getWallet: jest.Mock<Promise<NativeValue<string>>, []>;
   getWalletTransactions: jest.Mock<Promise<NativeValue<string>>, [{ queryJson: string }]>;
   spendCurrency: jest.Mock<Promise<NativeValue<string>>, [{ requestJson: string }]>;
@@ -180,6 +182,8 @@ export function createFakePlugin(): FakePlugin {
     ),
     logOut: jest.fn(async () => value(customerInfoJson({ appUserId: '$anon:9d7a0c4e-0000-4000-8000-000000000000', entitlements: {} }))),
     redeemWebPurchase: jest.fn(async (_options: { codeOrUrl: string }) => value(customerInfoJson())),
+    purchaseOnWeb: jest.fn(async (_options: { offeringIdentifier: string; packageIdentifier: string; couponCode: string | null }) => value(customerInfoJson())),
+    isWebPurchaseAvailable: jest.fn(async (_options: { offeringIdentifier: string; packageIdentifier: string }) => value(false)),
     getWallet: jest.fn(async () => value(JSON.stringify(walletFixture))),
     getWalletTransactions: jest.fn(async (_options: { queryJson: string }) => value(JSON.stringify({ transactions: [], verification: 'verified' }))),
     spendCurrency: jest.fn(async (_options: { requestJson: string }) => value(JSON.stringify(walletOperationFixture))),

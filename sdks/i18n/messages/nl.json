@@ -16,6 +16,7 @@
     "errorMessage": "Controleer je verbinding en probeer het opnieuw.",
     "retry": "Opnieuw proberen",
     "close": "Sluiten",
+    "surveySkip": "Overslaan",
     "ok": "OK",
     "statusActive": "Actief",
     "statusGracePeriod": "Betalingsprobleem (respijtperiode)",

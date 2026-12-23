@@ -4,6 +4,28 @@ Notable changes to the `@monaryo/sdk` package are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Exit survey (contract 7.1, 1.5.0): if the paywall document has an `exitSurvey`, closing without a purchase (close button or Escape) opens a
+  "why?" question as a `role="dialog"` on top of the page. If an exit offer is due it comes first; the survey is asked only when that also
+  closes without a purchase. Frequency `session` (once per page session) or `days` (once per that many days in this browser, stored in
+  `localStorage` by paywall id) and `sampleRate` (percent, 100 when omitted) are applied on the device. An option sends a
+  `paywall_survey_response` event with the main paywall's fields; "Skip" and Escape send nothing; `onClose` is called once when the survey
+  closes. Focus moves to the question, Tab stays inside the dialog, and it is mirrored in right-to-left languages. The "Skip" label ships in
+  30 languages.
+- Events: the `paywall_survey_response` type and the `surveyOption` field (`PaywallEventInput`, `PaywallEvent`); `surveyOption` is sent only
+  with that type.
+- `PaywallDocument.exitSurvey` and the `PaywallExitSurvey`, `PaywallExitSurveyOption` types.
+- Coupons on web checkout: `purchase(package, { couponCode })` sends the code in the `POST /sdk/v1/checkouts` body (trimmed, omitted when
+  empty). A coupon that cannot be applied opens no session and throws a `MonaryoError` with the `coupon_…` code (`coupon_invalid`,
+  `coupon_expired`, `coupon_not_applicable` …).
+
+### Changed
+
+- A document with an `exitSurvey` and `closeButton: false` is invalid (`invalid_paywall_document`).
+
 ## [1.4.2] - 2026-12-19
 
 ### Changed

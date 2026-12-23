@@ -16,6 +16,7 @@
     "errorMessage": "Kontrollera anslutningen och försök igen.",
     "retry": "Försök igen",
     "close": "Stäng",
+    "surveySkip": "Hoppa över",
     "ok": "OK",
     "statusActive": "Aktiv",
     "statusGracePeriod": "Betalningsproblem (respitperiod)",

@@ -4,6 +4,29 @@ Notable changes to this package are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `isWebPurchaseAvailable(package)`, `purchaseOnWeb(package)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Paywall exit survey (`exitSurvey`, contract 7.1): when the user closes without a purchase (after the exit offer) a "why?" question
+  is asked in a bottom sheet; the frequency (`session`/`days`) and `sampleRate` are applied on the device. The chosen answer is sent
+  as a `paywall_survey_response` event (`surveyOption`); "Skip" sends nothing. New types: `PaywallExitSurvey`,
+  `PaywallExitSurveyModel`, `PaywallEventType.paywallSurveyResponse`, `PaywallEvent.surveyOption`, `PaywallSdkStrings.surveySkip`.
+- Coupons in web checkout (contract 3.11.2): `purchaseOnWeb(package, couponCode:)` and `PurchaseOptions.couponCode`; a coupon error
+  becomes a `MonaryoException` with the server's `coupon_…` code.
+- `Monaryo.beginRefundRequest(productId)`, and the Customer Center refund on iOS opens StoreKit 2's refund sheet (iOS 15+); when it
+  cannot be shown Apple's refund page opens instead.
+- `Monaryo.showInAppMessages()`: shows Google Play's transactional in-app messages on Android (the plugin gained an Android layer,
+  Play Billing 8.0.0); on iOS it shows the held App Store messages.
+
+### Changed
+
+- The Customer Center's "Request a refund" action on iOS no longer only opens Apple's web page; it tries StoreKit's refund sheet
+  first.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

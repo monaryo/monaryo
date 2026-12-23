@@ -124,6 +124,37 @@ internal class MonaryoClient(bridge: NativeBridge, private val onCustomerInfoCha
         return remember(ModelParser.parseCustomerInfo(callForString("redeemWebPurchase") { put("codeOrUrl", code) }))
     }
 
+    // Uygulamadan web ödemesi (sözleşme 3.11.7)
+
+    suspend fun isWebPurchaseAvailable(pkg: Package): Boolean =
+        (call("isWebPurchaseAvailable", packageArgs(pkg)) as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+            ?: throw MonaryoException(MonaryoErrorCode.UNEXPECTED_RESPONSE, "Monaryo: isWebPurchaseAvailable mantıksal değer döndürmedi.")
+
+    suspend fun purchaseOnWeb(pkg: Package, couponCode: String?): CustomerInfo {
+        ready()
+        synchronized(lock) {
+            if (purchaseInFlight) {
+                throw MonaryoException(MonaryoErrorCode.PURCHASE_IN_PROGRESS, "Monaryo: başka bir satın alma sürüyor.")
+            }
+            purchaseInFlight = true
+        }
+        try {
+            // Kupon boşlukları kırpılarak, boşsa hiç gönderilmez (sözleşme 3.11.2); yerel SDK da aynı kuralı uygular.
+            val args = buildJsonObject {
+                packageArgs(pkg).forEach { (key, value) -> put(key, value) }
+                couponCode?.trim()?.takeIf { it.isNotEmpty() }?.let { put("couponCode", it) }
+            }
+            return remember(ModelParser.parseCustomerInfo(expectString(call("purchaseOnWeb", args), "purchaseOnWeb")))
+        } finally {
+            synchronized(lock) { purchaseInFlight = false }
+        }
+    }
+
+    private fun packageArgs(pkg: Package): JsonObject = buildJsonObject {
+        put("offeringIdentifier", pkg.offeringIdentifier)
+        put("packageIdentifier", pkg.identifier)
+    }
+
     // Abone bilgisi, teklifler, satın alma
 
     suspend fun getCustomerInfo(forceRefresh: Boolean): CustomerInfo =

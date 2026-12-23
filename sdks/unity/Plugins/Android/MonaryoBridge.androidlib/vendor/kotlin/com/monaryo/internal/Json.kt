@@ -19,6 +19,7 @@ import com.monaryo.WalletBalance
 import com.monaryo.WalletOperation
 import com.monaryo.WalletTransaction
 import com.monaryo.WalletTransactionPage
+import com.monaryo.WebCheckoutInApp
 import com.monaryo.WebProduct
 import org.json.JSONArray
 import org.json.JSONException
@@ -32,6 +33,8 @@ internal data class RawOfferings(
     val currentOfferingId: String?,
     val offerings: List<RawOffering>,
     val experiment: Experiment? = null,
+    /** Uygulamadan web ödemesi ayarı (sözleşme 3.11.7); eski sunucularda `null`. */
+    val webCheckoutInApp: WebCheckoutInApp? = null,
 )
 
 internal data class RawOffering(
@@ -164,7 +167,14 @@ internal object JsonParser {
                 val variant = e.stringOrNull("variant")
                 if (id != null && variant != null) Experiment(id, variant) else null
             }
-            return RawOfferings(root.stringOrNull("currentOfferingId"), offerings, experiment)
+            val inApp = root.optJSONObject("webCheckout")?.optJSONObject("inApp")?.let { o ->
+                val countries = o.optJSONArray("countries")
+                WebCheckoutInApp(
+                    enabled = o.optBoolean("enabled", false),
+                    countries = List(countries?.length() ?: 0) { countries!!.optString(it) }.filter { it.length == 2 },
+                )
+            }
+            return RawOfferings(root.stringOrNull("currentOfferingId"), offerings, experiment, inApp)
         } catch (e: JSONException) {
             throw invalidResponse(e)
         }

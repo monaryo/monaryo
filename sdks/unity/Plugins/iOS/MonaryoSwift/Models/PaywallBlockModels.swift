@@ -338,6 +338,88 @@ public struct PaywallExitOffer: Sendable {
     public let frequency: Frequency
 }
 
+// MARK: - Çıkış anketi
+
+/// Kullanıcı satın almadan kapatınca sorulan "neden?" sorusu (sözleşme 7.1, SDK 1.5.0). Seçilen yanıt
+/// `paywall_survey_response` olayıyla gönderilir; atlamak olay üretmez.
+public struct PaywallExitSurvey: Sendable, Codable, Equatable {
+    /// Ankette tek bir yanıt seçeneği.
+    public struct Option: Sendable, Codable, Equatable {
+        /// Olayda `surveyOption` olarak gönderilen kimlik (`^[a-z][a-z0-9_]{0,31}$`).
+        public let id: String
+        public let labelKey: String
+
+        public init(id: String, labelKey: String) {
+            self.id = id
+            self.labelKey = labelKey
+        }
+    }
+
+    public let questionKey: String
+    public let options: [Option]
+    /// Uygun kapatmaların yüzde kaçında sorulacağı (1–100, varsayılan 100).
+    public let sampleRate: Int
+    /// Sorulma sıklığı; `nil` ise her uygun kapatmada sorulur.
+    public let frequency: PaywallExitOffer.Frequency?
+
+    enum CodingKeys: String, CodingKey {
+        case questionKey, options, sampleRate, frequency
+    }
+
+    private struct RawFrequency: Codable {
+        let type: String
+        let days: Int?
+    }
+
+    public init(questionKey: String, options: [Option], sampleRate: Int = 100, frequency: PaywallExitOffer.Frequency? = nil) {
+        self.questionKey = questionKey
+        self.options = options
+        self.sampleRate = min(max(sampleRate, 1), 100)
+        self.frequency = frequency
+    }
+
+    /// Şemaya uymayan anket (seçenek sayısı, kimlik biçimi, tanınmayan sıklık) hata fırlatır; belge onu yok sayar.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        questionKey = try c.decode(String.self, forKey: .questionKey)
+        options = try c.decode([Option].self, forKey: .options)
+        let ids = options.map(\.id)
+        guard (2...6).contains(options.count), Set(ids).count == ids.count, ids.allSatisfy(Self.isValidOptionID) else {
+            throw DecodingError.dataCorruptedError(forKey: .options, in: c, debugDescription: "Anket seçenekleri geçersiz.")
+        }
+        let rate = try c.decodeIfPresent(Int.self, forKey: .sampleRate) ?? 100
+        guard (1...100).contains(rate) else {
+            throw DecodingError.dataCorruptedError(forKey: .sampleRate, in: c, debugDescription: "sampleRate 1–100 olmalı.")
+        }
+        sampleRate = rate
+        switch try c.decodeIfPresent(RawFrequency.self, forKey: .frequency) {
+        case nil: frequency = nil
+        case let raw? where raw.type == "session": frequency = .session
+        case let raw? where raw.type == "days" && (1...365).contains(raw.days ?? 0): frequency = .days(raw.days ?? 1)
+        // Tanınmayan sıklıkta sınır bilinemeyeceğinden anket hiç sorulmaz.
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .frequency, in: c, debugDescription: "Tanınmayan anket sıklığı.")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(questionKey, forKey: .questionKey)
+        try c.encode(options, forKey: .options)
+        try c.encode(sampleRate, forKey: .sampleRate)
+        switch frequency {
+        case .session?: try c.encode(RawFrequency(type: "session", days: nil), forKey: .frequency)
+        case .days(let days)?: try c.encode(RawFrequency(type: "days", days: days), forKey: .frequency)
+        case nil: break
+        }
+    }
+
+    private static func isValidOptionID(_ id: String) -> Bool {
+        guard let first = id.unicodeScalars.first, ("a"..."z").contains(first), id.unicodeScalars.count <= 32 else { return false }
+        return id.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "_" }
+    }
+}
+
 extension KeyedDecodingContainer {
     /// Medya adresleri yalnız https olabilir.
     func decodeHTTPS(_ key: Key) throws -> String {

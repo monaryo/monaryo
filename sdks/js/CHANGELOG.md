@@ -4,6 +4,25 @@
 Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürümleme
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uyar.
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Çıkış anketi (sözleşme 7.1, 1.5.0): paywall belgesinde `exitSurvey` varsa kullanıcı satın almadan kapatınca (kapatma düğmesi ya da Escape)
+  "neden?" sorusu sayfanın üstünde `role="dialog"` iletişim kutusu olarak açılır. Çıkış teklifi varsa ve sırası geldiyse önce o gösterilir;
+  anket o da satın alınmadan kapanınca sorulur. Sıklık `session` (sayfa oturumunda bir kez) ya da `days` (bu tarayıcıda o kadar günde bir kez,
+  `localStorage`'da paywall kimliğiyle) ve `sampleRate` (yüzde, verilmezse 100) cihazda uygulanır. Seçenek `paywall_survey_response` olayını ana
+  paywall'un alanlarıyla gönderir; "Geç" ve Escape olay göndermez; `onClose` anket kapanınca bir kez çağrılır. Odak soruya gelir, Tab iletişim
+  kutusunun içinde döner, sağdan sola dillerde aynalanır. "Geç" metni SDK içinde 30 dildedir.
+- Olaylar: `paywall_survey_response` türü ve `surveyOption` alanı (`PaywallEventInput`, `PaywallEvent`); `surveyOption` yalnız bu türde gönderilir.
+- `PaywallDocument.exitSurvey` ve `PaywallExitSurvey`, `PaywallExitSurveyOption` tipleri.
+- Web ödemesinde kupon: `purchase(package, { couponCode })` kodu `POST /sdk/v1/checkouts` gövdesinde gönderir (kırpılır, boşsa gönderilmez).
+  Uygulanamayan kupon oturum açmaz ve `coupon_…` kodlu `MonaryoError` fırlatır (`coupon_invalid`, `coupon_expired`, `coupon_not_applicable` …).
+
+### Changed
+
+- `exitSurvey` taşıyan belgede `closeButton: false` geçersizdir (`invalid_paywall_document`).
+
 ## [1.4.2] - 2026-12-19
 
 ### Changed

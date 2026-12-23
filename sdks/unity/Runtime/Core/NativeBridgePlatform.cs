@@ -310,6 +310,25 @@ namespace MonaryoSdk
             return ExpectString(await CallAsync("redeemWebPurchase", new Dictionary<string, object> { { "codeOrUrl", code } }), "redeemWebPurchase");
         }
 
+        public async Task<string> PurchasePackageOnWebAsync(string offeringIdentifier, string packageIdentifier, string couponCode)
+        {
+            var args = PackageArgs(offeringIdentifier, packageIdentifier);
+            // Kırpma ve boş kodu atlama yerel SDK'da yapılır; burada yalnız verilmeyen kod gönderilmez.
+            if (couponCode != null) args["couponCode"] = couponCode;
+            return ExpectString(await CallAsync("purchaseOnWeb", args), "purchaseOnWeb");
+        }
+
+        public async Task<bool> IsWebPurchaseAvailableAsync(string offeringIdentifier, string packageIdentifier)
+        {
+            var value = await CallAsync("isWebPurchaseAvailable", PackageArgs(offeringIdentifier, packageIdentifier));
+            return value is bool flag
+                ? flag
+                : throw new MonaryoException(MonaryoErrorCode.UnexpectedResponse, "Monaryo: isWebPurchaseAvailable mantıksal değer döndürmedi.");
+        }
+
+        private static Dictionary<string, object> PackageArgs(string offeringIdentifier, string packageIdentifier) =>
+            new Dictionary<string, object> { { "offeringIdentifier", offeringIdentifier }, { "packageIdentifier", packageIdentifier } };
+
         public async Task<string> SetAttributesAsync(string attributesJson)
         {
             return ExpectString(await CallAsync("setAttributes", new Dictionary<string, object> { { "attributesJson", attributesJson } }), "setAttributes");

@@ -4,6 +4,24 @@ Notable changes to MonaryoSwift are recorded in this file.
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/); versions are numbered with
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- In-app web checkout (contract 3.11.7): `isWebPurchaseAvailable(package:)`, `purchaseOnWeb(package:)`. The package is sold on the payment provider's page inside the app instead of
+  the store, following the console setting and country list. New error codes: `web_checkout_not_allowed`,
+  `web_checkout_country_not_allowed`, `checkout_failed`.
+- Web coupon (contract 3.11.2): `purchaseOnWeb(package:couponCode:)`. The code is trimmed and sent as `couponCode` in the
+  `POST /sdk/v1/checkouts` body, and omitted when empty; the old `purchaseOnWeb(package:)` call keeps working. A coupon that
+  cannot be applied opens no payment page and throws a `MonaryoError` with the server's `coupon_…` code (`coupon_invalid`,
+  `coupon_expired`…).
+- Paywall exit survey (contract 7.1): when the document has an `exitSurvey`, leaving without a purchase (after the exit offer, if
+  there is one) asks "why?" in a sheet. `frequency` (`session` / `days`) and `sampleRate` are applied on the device; the chosen
+  answer is sent as a `paywall_survey_response` event (`surveyOption`), "Skip" sends nothing. `onDismiss` is called once after
+  the survey closes. The "Skip" label is in 30 languages. Works in `PaywallView` and `PaywallViewController`.
+- `PaywallEventType.surveyResponse` and the `surveyOption` field in the event body. Because an answer needs an option id,
+  `trackPaywallEvent(.surveyResponse, …)` throws `validation_failed`.
+
 ## [1.4.2] - 2026-12-19
 
 ### Added

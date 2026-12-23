@@ -268,6 +268,17 @@ namespace MonaryoSdk.Tests
 
         public Task<string> LogOutAsync() => Task.FromResult(CustomerInfoJson);
 
+        public Task<string> PurchasePackageOnWebAsync(string offeringIdentifier, string packageIdentifier, string couponCode)
+        {
+            Calls.Add("purchaseOnWeb:" + offeringIdentifier + "/" + packageIdentifier + (couponCode == null ? "" : "?coupon=" + couponCode));
+            return Task.FromResult(CustomerInfoJson);
+        }
+
+        public bool WebPurchaseAvailable { get; set; }
+
+        public Task<bool> IsWebPurchaseAvailableAsync(string offeringIdentifier, string packageIdentifier) =>
+            Task.FromResult(WebPurchaseAvailable);
+
         public Task<string> RedeemWebPurchaseAsync(string code)
         {
             Calls.Add("redeem:" + code);

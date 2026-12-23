@@ -27,7 +27,8 @@ export const MAX_QUEUED_PAYWALL_EVENTS = 100;
 export const MAX_EVENTS_PER_REQUEST = 50;
 /** Sunucu 30 günden eski olayları reddeder; sınıra yakın olanlar göndermeden düşürülür. */
 const MAX_EVENT_AGE_MS = 30 * 24 * 60 * 60 * 1000 - 60 * 60 * 1000;
-const EVENT_TYPES: readonly PaywallEventType[] = ['paywall_impression', 'paywall_close', 'purchase_started'];
+const EVENT_TYPES: readonly PaywallEventType[] = ['paywall_impression', 'paywall_close', 'purchase_started', 'paywall_survey_response'];
+const SURVEY_OPTION = /^[a-z][a-z0-9_]{0,31}$/;
 const FLOW_EVENT_TYPES: readonly FlowEventType[] = ['flow_viewed', 'flow_screen_viewed', 'flow_answer', 'flow_completed', 'flow_dismissed'];
 const CENTER_EVENT_TYPES: readonly CustomerCenterEventType[] = (['cancel', 'refund'] as const).flatMap((kind) =>
   (['flow_started', 'survey_answered', 'offer_shown', 'offer_accepted', 'offer_declined', 'flow_continued'] as const).map(
@@ -144,6 +145,13 @@ export function createPaywallEvent(input: PaywallEventInput, appUserId: string, 
   const placement = optionalText(input.placement, 'placement', 128);
   if (placement !== undefined) event.placement = placement;
   if (input.exitOffer === true) event.exitOffer = true;
+  const surveyOption: unknown = input.surveyOption ?? undefined;
+  if (input.type === 'paywall_survey_response') {
+    if (typeof surveyOption !== 'string' || !SURVEY_OPTION.test(surveyOption)) invalid('surveyOption', `${SURVEY_OPTION.source} biçiminde olmalı`);
+    event.surveyOption = surveyOption;
+  } else if (surveyOption !== undefined) {
+    invalid('surveyOption', `yalnız paywall_survey_response için gönderilir`);
+  }
   return event;
 }
 
